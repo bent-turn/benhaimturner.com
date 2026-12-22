@@ -1,75 +1,41 @@
 <!DOCTYPE html>
-<html lang="en" >
-<head>
-  <meta charset="UTF-8">
-  <title>bent</title>
-  <link rel="stylesheet" href="./style.css">
-
-</head>
-<body>
-
 <html lang="en">
 <head>
-  <header>
-  <h2>benhaimturner.com</h2>
-  </header>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ben Turner</title>
+  <meta name="description" content="Projects, videos and writing by Ben Turner: retro hardware repair, 3D printing and engineering builds.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap"
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="container">
-    <div class="topgrid">
-      <div class="box">
-       <!-- <img src="images/bent.jpeg" alt="me"/> -->
-      </div>
-      <div class="rec">
-        <img src="images/dropper.jpeg" alt="happy sawfish"/>
-      </div>
+  <header>
+    <h1>benhaimturner.com</h1>
+    <button id="sound" class="key" type="button" aria-pressed="true">Sound on</button>
+  </header>
+
+  <nav id="filters" aria-label="Filter tiles">
+    <button class="key" type="button" data-type="all" aria-pressed="true">All</button>
+    <button class="key" type="button" data-type="project" aria-pressed="false">Projects</button>
+    <button class="key" type="button" data-type="video" aria-pressed="false">Videos</button>
+    <button class="key" type="button" data-type="post" aria-pressed="false">Writing</button>
+  </nav>
+
+  <main id="tiles"></main>
+
+  <footer><a href="https://github.com/bent-turn">GitHub</a></footer>
+
+  <dialog id="panel" aria-labelledby="panel-title">
+    <div id="panel-scroll">
+      <div id="panel-art"></div>
+      <div id="panel-text"></div>
     </div>
-    <div class="bottomgrid">
-      <div class="rec">
-        <img src="https://d.natureworldnews.com/en/full/65915/saw-shark-photo.jpg?w=640&f=c617c6155cca0ef5cae86756dfb37038"/>
-      </div>
-      <div class="box"></div>
-      <div class="box"></div>
-      <div class="rec"></div>
-      <div class="rec"></div>
-      <div class="box"></div>
-      <div class="box"></div>
-      <div class="rec"></div>
-      <div class="rec"></div>
-      <div class="box"></div>
-    </div>
+    <button id="close" class="key" type="button">Close</button>
+  </dialog>
 
-    <div id="overlay" data-tilt data-tilt-perspective="5000" data-tilt-reverse="true" data-tilt-glare>
-          <img id="overlay-img" src="" />
-
-    <div class="close-btn"> 
-      <script src=""></script>  
-      </div>
-      </div>
-    <script src="script.js"></script>
-  </div>
-
-    
-  
-</body>
-  
-  
-  
-  
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
-  
-  
-</html>
-
-  <script  src="./script.js"></script>
-
+  <script src="content.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>
