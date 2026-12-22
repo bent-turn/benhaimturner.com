@@ -5,7 +5,8 @@
    type   "project", "video", "post" or "other" (used by the filter buttons)
    size   "small" or "wide"
    title  name shown on the tile
-   icon   pixel picture from script.js   OR   image: "images/file.jpg" + alt: "what it shows"
+   image  your picture, e.g. "images/flywheel.jpg" (put the file in the images folder). Leave "" for a plain blue tile
+   alt    a few words saying what the picture shows
 
    Optional:
    date   "2026-12-22"
@@ -16,7 +17,7 @@
    NEW BLOG POST: copy a block, set type: "post", add a date, write the body.
    ============================================================ */
 const TILES = [
-  { id: "about", type: "other", size: "small", title: "About me", icon: "face",
+  { id: "about", type: "other", size: "small", title: "About me", image: "", alt: "",
     body: [
       "I'm Ben, an engineering science student in Bergen County, New Jersey.",
       "I repair retro game hardware, design parts in CAD and 3D print them. This is where I keep the things I make."
@@ -27,27 +28,27 @@ const TILES = [
     body: ["A 3D printed arm that clamps to a lab rod and holds a steel ball with an electromagnet. Cut the current and the ball drops, with no hand in the way."] },
 
   /* When the Spec3D site is live, add   link: "https://its-address"   and this tile goes straight there. */
-  { id: "spec3d", type: "project", size: "wide", title: "Spec3D", note: "Opening soon", icon: "printer",
+  { id: "spec3d", type: "project", size: "wide", title: "Spec3D", note: "Opening soon", image: "", alt: "",
     body: [
       "Spec3D is my custom 3D printing shop: miniatures, stage props, statuary and one-off parts, designed and made in Bergen County.",
       "The site is on its way. This tile will take you there when it opens."
     ] },
 
-  { id: "video", type: "video", size: "wide", title: "Videos", note: "First one soon", icon: "play",
+  { id: "video", type: "video", size: "wide", title: "Videos", note: "First one soon", image: "", alt: "",
     body: ["Build logs and repairs will go here. The first video is on its way."] },
 
-  { id: "repair", type: "project", size: "small", title: "Board repair", icon: "chip",
+  { id: "repair", type: "project", size: "small", title: "Board repair", image: "", alt: "",
     body: ["I bring retro game hardware back to life at board level: microsoldering, chip replacement and modern upgrades."] },
 
-  { id: "flywheel", type: "project", size: "wide", title: "Regenerative braking flywheel", icon: "wheel",
+  { id: "flywheel", type: "project", size: "wide", title: "Regenerative braking flywheel", image: "", alt: "",
     body: ["A flywheel that slows itself down by generating electricity. I'm building it to measure magnetic field strength, braking torque, and the current and voltage it induces."] },
 
-  { id: "pixel-art", type: "project", size: "small", title: "Pixel art", icon: "handheld",
+  { id: "pixel-art", type: "project", size: "small", title: "Pixel art", image: "", alt: "",
     body: ["I like working one pixel at a time, including art for Game Boy Advance shells."] },
 
-  { id: "writing", type: "post", size: "wide", title: "Writing", note: "First post soon", icon: "page",
+  { id: "writing", type: "post", size: "wide", title: "Writing", note: "First post soon", image: "", alt: "",
     body: ["Notes on what I'm building and what I'm into. The first post is on its way."] },
 
-  { id: "sawfish", type: "other", size: "small", title: "Sawfish", icon: "sawfish",
+  { id: "sawfish", type: "other", size: "small", title: "Sawfish", image: "", alt: "",
     body: ["The happy sawfish has been here since the first version of this site. He stays."] }
 ];

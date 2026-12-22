@@ -1,43 +1,6 @@
 {
 const $ = s => document.querySelector(s);
 
-/* ---------- Pixel pictures:  # white   o yellow   k navy   . clear ---------- */
-const wheel = Array.from({ length: 15 }, (_, y) => Array.from({ length: 15 }, (_, x) => {
-  const r = Math.hypot(x - 7, y - 7);
-  return r < 1.8 ? "o" : r > 5.2 && r < 7.5 ? "#" : r < 5.3 && (x === 7 || y === 7) ? "#" : ".";
-}).join(""));
-const ART = {
-  wheel,
-  face: ["...kkkkkk...", "..kkkkkkkk..", ".kkkkkkkkkk.", ".kk######kk.", ".k########k.", ".oooooooooo.",
-         ".o#ko##ok#o.", ".oooo##oooo.", ".##########.", ".###k##k###.", "..###kk###..", "...######..."],
-  chip: ["..#..#..#..#..", "..#..#..#..#..", ".############.", ".#kkkkkkkkkk#.", ".#kokkkkkkkk#.", ".#kkkkkkkkkk#.",
-         ".#kkkkkkkkkk#.", ".############.", "..#..#..#..#..", "..#..#..#..#.."],
-  printer: ["##############", "#............#", "#....####....#", "#.....##.....#", "#.....oo.....#", "#............#",
-            "#....oooo....#", "#...oooooo...#", "#...oooooo...#", "#..oooooooo..#", "##############", "##############"],
-  play: [".############.", "##############", "####kk########", "####kkkk######", "####kkkkkk####", "####kkkkkk####",
-         "####kkkk######", "####kk########", "##############", ".############."],
-  page: ["##########...", "##########.oo", "##kkkkk##.ooo", "########.ooo.", "##kkkk#.ooo..", "######.ooo...",
-         "##kkk#koo.#..", "######k###...", "##########...", "##kkkkkk##...", "##########..."].map(r => r.slice(0, 13)),
-  handheld: ["..############..", ".##############.", "###kkkkkkkkkk###", "#k#kkokkkkokk#o#", "kkkkkkokkokkk###",
-             "#k#kkkkookkkk#o#", "###kkkkkkkkkk###", ".##############.", "..############.."],
-  sawfish: [".............##.......", "............###.......", "#.#.#.#..########....#", "########k##########.##",
-            "#.#.#.#.#k###########.", ".........########...##", "...........##........#"]
-};
-const COLOR = { "#": "#fff", o: "#ffe600", k: "#00005c" };
-function drawing(name) {
-  const rows = ART[name] || ART.chip, w = Math.max(...rows.map(r => r.length));
-  let rects = "";
-  rows.forEach((row, y) => {
-    for (let x = 0; x < row.length;) {              // merge runs of one colour
-      let n = 1;
-      while (row[x + n] === row[x]) n++;
-      if (COLOR[row[x]]) rects += `<rect x="${x}" y="${y}" width="${n}" height="1" fill="${COLOR[row[x]]}"/>`;
-      x += n;
-    }
-  });
-  return `<svg viewBox="0 0 ${w} ${rows.length}" shape-rendering="crispEdges" aria-hidden="true"><g class="${name === "wheel" ? "spin" : ""}">${rects}</g></svg>`;
-}
-
 /* ---------- Sound: made in the browser, no audio files ----------
    VOLUME turns everything up or down together (0 to 2). */
 const VOLUME = 1;
@@ -45,18 +8,36 @@ const sound = (() => {
   let ctx, out, hiss, on = true;
   try { on = localStorage.getItem("sound") !== "off"; } catch {}
 
-  // Browsers keep a page silent until the first click or key press.
-  function unlock() {
+  const phone = matchMedia("(hover: none)").matches;
+  // Browsers keep a page silent until it is tapped, clicked or typed on. Safari only accepts
+  // the request from directly inside that event, so wake() runs on every one of them.
+  function wake() {
+    if (!on || (ctx && ctx.state === "running")) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
     if (!ctx) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return Promise.reject();
       ctx = new AC();
-      out = ctx.createGain(); out.gain.value = VOLUME; out.connect(ctx.destination);
-      hiss = ctx.createBuffer(1, ctx.sampleRate * 0.05, ctx.sampleRate);
+      out = ctx.createGain(); out.gain.value = VOLUME * (phone ? 1.7 : 1); out.connect(ctx.destination);
+      hiss = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.05), ctx.sampleRate);
       const d = hiss.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     }
-    return ctx.state === "running" ? Promise.resolve() : ctx.resume();
+    const s = ctx.createBufferSource();             // one silent sample opens the speaker on iPhone
+    s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0);
+    const p = ctx.resume(); if (p) p.catch(() => {});
+  }
+  // Plays now, or as soon as the page is allowed to. Returns true if it played at once.
+  function play(fn) {
+    if (!on || !ctx) return false;
+    if (ctx.state === "running") { fn(); return true; }
+    const asked = performance.now();
+    const go = () => {
+      if (ctx.state !== "running") return;
+      ctx.removeEventListener("statechange", go);
+      if (performance.now() - asked < 400) fn();
+    };
+    ctx.addEventListener("statechange", go);
+    return false;
   }
   function tone(f, at, dur, type, vol, to) {        // the flashcard voice
     const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
@@ -73,21 +54,21 @@ const sound = (() => {
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(b).connect(g).connect(out); s.start(t); s.stop(t + dur);
   }
-  const play = fn => { if (on) unlock().then(fn).catch(() => {}); };
   const NOTES = [523, 587, 659, 784, 880];          // each tile ticks at its own pitch
   let last = 0;
   return {
     get on() { return on; },
-    toggle() { on = !on; try { localStorage.setItem("sound", on ? "on" : "off"); } catch {} this.press(); },
-    wake() { if (on) unlock().catch(() => {}); },
+    toggle() { on = !on; wake(); try { localStorage.setItem("sound", on ? "on" : "off"); } catch {} this.press(); },
+    wake,
     hover(i) {
       const now = performance.now();
       if (!on || !ctx || ctx.state !== "running" || now - last < 45) return;
       last = now;
       const f = NOTES[i % NOTES.length];
-      tone(f, 0, 0.06, "triangle", 0.05, f * 0.7); snap(3200, 0.012, 0.03);
+      tone(f, 0, 0.06, "triangle", 0.07, f * 0.7); snap(3200, 0.014, 0.05);
     },
-    press()   { play(() => { snap(1900, 0.03, 0.22); tone(190, 0, 0.09, "sine", 0.26, 80); }); },
+    press()   { return play(() => { snap(1900, 0.03, 0.26); tone(320, 0, 0.09, "triangle", 0.26, 110); }); },
+    land()    { play(() => { snap(1300, 0.04, 0.2); tone(240, 0, 0.11, "triangle", 0.24, 90); }); },
     release() { play(() => { snap(3400, 0.018, 0.12); tone(420, 0, 0.05, "triangle", 0.07, 620); }); },
     open()    { play(() => { snap(3400, 0.018, 0.1); tone(523.25, 0.02, 0.14, "triangle", 0.13); tone(784, 0.1, 0.24, "triangle", 0.13); }); },
     close()   { play(() => { tone(784, 0, 0.1, "triangle", 0.09); tone(523.25, 0.07, 0.18, "triangle", 0.1); }); }
@@ -103,7 +84,7 @@ TILES.forEach((t, i) => {
   if (t.link) tile.href = t.link; else { tile.type = "button"; tile.setAttribute("aria-haspopup", "dialog"); }
   tile.dataset.type = t.type;
   const cap = el("span", { className: "cap" });
-  if (t.image) cap.append(el("img", { src: t.image, alt: "", draggable: false })); else cap.innerHTML = drawing(t.icon);
+  if (t.image) cap.append(el("img", { src: t.image, alt: "", draggable: false }));
   const label = el("span", { className: "label" });
   label.append(el("b", { textContent: t.title + (t.link ? " ↗" : "") }));
   if (t.note) label.append(el("i", { textContent: t.note }));
@@ -111,13 +92,16 @@ TILES.forEach((t, i) => {
 
   tile.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") sound.hover(i); });
   tile.addEventListener("focus", () => { if (tile.matches(":focus-visible")) sound.hover(i); });
-  if (!t.link) tile.addEventListener("click", () => setTimeout(openTile, touch.matches ? 130 : 0, t, tile));
+  if (!t.link) tile.addEventListener("click", () => openTile(t, tile));
 });
 
 /* Every key goes down with a thunk and comes up with a click.
    On touch the key waits a moment before going down, so scrolling doesn't press it. */
+for (const type of ["pointerdown", "pointerup", "touchend", "click", "keydown"])
+  document.addEventListener(type, e => { if (type !== "pointerdown" || e.pointerType !== "touch") sound.wake(); }, true);
+
 let pressed = null, sounded = false, downAt = 0, timer = 0;
-function goDown(k) { k.classList.add("down"); downAt = performance.now(); sound.press(); sounded = true; }
+function goDown(k) { k.classList.add("down"); downAt = performance.now(); sounded = sound.press(); }
 function goUp(k) {                                  // stay down long enough to be seen
   setTimeout(() => k.classList.remove("down"), Math.max(0, 110 - (performance.now() - downAt)));
 }
@@ -160,20 +144,47 @@ const middle = new IntersectionObserver(list => list.forEach(x => {
 }), { rootMargin: "-45% 0px -54% 0px" });
 document.querySelectorAll(".tile").forEach(t => middle.observe(t));
 
-document.addEventListener("keydown", () => sound.wake(), { once: true });
 
 /* ---------- Opening and closing ---------- */
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let from = null, closing = false;
 const setHash = h => { try { history.replaceState(null, "", h || location.pathname + location.search); } catch {} };
 
-function grow(backwards) {                          // the tile itself becomes the panel
-  const a = from.getBoundingClientRect(), b = panel.getBoundingClientRect();
-  const small = { transform: `translate(${a.x + a.width / 2 - b.x - b.width / 2}px, ${a.y + a.height / 2 - b.y - b.height / 2}px)`,
-                  clipPath: `inset(${Math.max(0, (b.height - a.height) / 2)}px ${Math.max(0, (b.width - a.width) / 2)}px round 24px)` };
-  const big = { transform: "none", clipPath: "inset(0px 0px round 24px)" };
-  return panel.animate(backwards ? [big, small] : [small, big],
-    { duration: still.matches ? 0 : backwards ? 220 : 340, easing: "cubic-bezier(.2, .9, .3, 1)" }).finished;
+/* Picking a tile up. Only position, size and fade change, which phones can animate smoothly.
+   p = 0 lying in the grid, p = 1 held in front of you. */
+const mover = $("#mover"), sheet = $("#sheet"), veil = $("#veil");
+const clamp = x => Math.min(1, Math.max(0, x));
+const spring = t => 1 - Math.exp(-7.2 * t) * (Math.cos(6 * t) + 1.2 * Math.sin(6 * t));   // comes up quickly, settles softly
+const settle = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;                       // lowered back into place
+let ghost = null, running = [], pathP = null, start = 0;
+
+function carry(up) {
+  const ms = still.matches ? 1 : up ? 620 : 420;
+  let first = up ? 0 : 1;
+  if (!up && pathP) first = clamp(pathP(clamp((performance.now() - start) / 620)));       // closed while still rising
+  running.forEach(a => a.cancel());
+  const a = from.querySelector(".cap").getBoundingClientRect(), b = mover.getBoundingClientRect();
+  const art = $("#panel-art").getBoundingClientRect(), hold = art.height ? art : b;           // photo stays lined up with photo
+  const ax = a.x + a.width / 2, ay = a.y + a.height / 2, bx = b.x + b.width / 2, by = hold.y + hold.height / 2;
+  mover.style.transformOrigin = `50% ${by - b.y}px`;
+  if (!ghost) { ghost = from.querySelector(".cap").cloneNode(true); ghost.classList.add("ghost"); panel.insertBefore(ghost, mover); }
+  ghost.style.cssText = `left:${a.x}px;top:${a.y}px;right:auto;bottom:auto;width:${a.width}px;height:${a.height}px`;
+  const lean = Math.max(-1, Math.min(1, (bx - ax) / 300)) * 2.5 || 1.2;
+  const g = [], m = [], v = [], words = [], N = 36;
+  pathP = up ? spring : null;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N, p = i === N ? (up ? 1 : 0) : up ? spring(t) : first * (1 - settle(t)), q = clamp(p);
+    const w = a.width + (b.width - a.width) * p, arc = Math.sin(Math.PI * q);
+    const x = ax + (bx - ax) * p, y = ay + (by - ay) * p - 22 * arc, turn = `rotate(${(lean * arc).toFixed(3)}deg)`;
+    g.push({ transform: `translate(${x - ax}px, ${y - ay}px) ${turn} scale(${w / a.width})`, opacity: 1 - clamp((q - .45) / .35) });
+    m.push({ transform: `translate(${x - bx}px, ${y - by}px) ${turn} scale(${w / b.width})`, opacity: clamp((q - .12) / .4) });
+    v.push({ opacity: q });
+    words.push({ opacity: clamp((q - .6) / .4) });                                           // words arrive last
+  }
+  const how = { duration: ms, easing: "linear", fill: "both" };
+  running = [ghost.animate(g, how), mover.animate(m, how), veil.animate(v, how), $("#panel-text").animate(words, how), $("#close").animate(words, how)];
+  start = performance.now();
+  return running[1].finished;
 }
 function youtube(url) {
   const m = String(url).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);
@@ -185,7 +196,6 @@ function openTile(t, tile) {
   art.replaceChildren(); text.replaceChildren();
   if (film) art.append(el("iframe", { src: film, title: t.title, allowFullscreen: true, referrerPolicy: "strict-origin-when-cross-origin" }));
   else if (t.image) art.append(el("img", { src: t.image, alt: t.alt || "" }));
-  else art.innerHTML = drawing(t.icon);
   text.append(el("h2", { id: "panel-title", textContent: t.title }));
   if (t.date) {
     const p = el("p");
@@ -195,23 +205,34 @@ function openTile(t, tile) {
   (t.body || []).forEach(b => text.append(typeof b === "string" ? el("p", { textContent: b }) : el("img", { src: b.image, alt: b.alt || "", loading: "lazy" })));
   from = tile;
   panel.showModal(); $("#panel-scroll").scrollTop = 0;
-  document.documentElement.style.overflow = "hidden";
-  sound.open(); setHash("#" + t.id); grow(false);
+  sheet.style.transform = "";
+  sound.open(); setHash("#" + t.id);
+  carry(true).then(() => { if (!closing) { running.forEach(a => a.cancel()); running = []; pathP = null; ghost?.remove(); ghost = null; } }, () => {});
+  tile.classList.add("held");
 }
 async function closeTile() {
   if (!panel.open || closing) return;
-  closing = true; sound.close();
-  try { await grow(true); } catch {}
+  closing = true; sound.close(); sheet.style.transform = "";
+  try { await carry(false); } catch {}
+  from.classList.remove("held");
   panel.close(); $("#panel-art").replaceChildren();  // also stops a playing video
-  document.documentElement.style.overflow = "";
+  running.forEach(a => a.cancel()); running = []; pathP = null; ghost?.remove(); ghost = null;
+  const landed = from; sound.land(); landed.classList.add("down"); setTimeout(() => landed.classList.remove("down"), 90);
   setHash(""); closing = false;
 }
 $("#close").addEventListener("click", closeTile);
 panel.addEventListener("cancel", e => { e.preventDefault(); closeTile(); });
-panel.addEventListener("click", e => {              // a click outside the panel closes it
-  const r = panel.getBoundingClientRect();
-  if (e.target === panel && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) closeTile();
+panel.addEventListener("click", e => { if (e.target === panel || e.target === veil) closeTile(); });
+/* The held tile tips a little toward the mouse. */
+panel.addEventListener("pointermove", e => {
+  if (e.pointerType !== "mouse" || still.matches || closing || $("#panel-art iframe")) return;
+  sheet.style.transform = `rotateX(${(.5 - e.clientY / innerHeight) * 5}deg) rotateY(${(e.clientX / innerWidth - .5) * 5}deg)`;
 });
+/* The page behind stays put while a tile is up. */
+for (const type of ["wheel", "touchmove"]) panel.addEventListener(type, e => {
+  const s = $("#panel-scroll");
+  if (!(e.touches?.length > 1) && (!s.contains(e.target) || s.scrollHeight <= s.clientHeight)) e.preventDefault();
+}, { passive: false });
 
 /* ---------- Filters and the sound switch ---------- */
 $("#filters").addEventListener("click", e => {
