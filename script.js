@@ -145,9 +145,8 @@ showcase.hidden = !SHOWCASE.length;
 if (SHOWCASE.some(f => f.items.some(x => x.model)))   // the 3D viewer is only downloaded when there is a model to show
   document.head.append(el("script", { type: "module", src: "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js" }));
 SHOWCASE.forEach(f => {
-  const frame = el("div", { className: "frame " + (f.size === "wide" ? "broad" : "slim") + (f.items.length ? "" : " empty") });
+  const frame = el("div", { className: "frame " + (f.size === "wide" ? "broad" : "slim") });
   const reel = el("div", { className: "reel" });
-  if (!f.items.length) reel.append(el("span", { textContent: f.label || "" }));
   f.items.forEach(x => {
     if (x.model) {
       const m = document.createElement("model-viewer");
@@ -383,7 +382,7 @@ function fromHash() {
   if (location.hash === "#tune" && !window.tuner) {
     window.tuner = { FEEL, feel, shape, weigh, speed, dress, tink: soft => { sound.wake(); soft ? sound.hover(0) : sound.press(1); },
       open: () => $("#tile-project-1").click(), close: closeTile, isOpen: () => panel.open };
-    document.body.append(el("script", { src: "tune.js?v=15" }));
+    document.body.append(el("script", { src: "tune.js?v=16" }));
   }
   const t = TILES.find(t => "#" + t.id === location.hash);
   if (t && !t.link) openTile(t, $("#tile-" + t.id));
