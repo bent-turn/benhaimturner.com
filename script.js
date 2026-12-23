@@ -71,7 +71,7 @@ const sound = (() => {
       strike(PITCH[i % PITCH.length] * 1.12, 0.02 / Math.sqrt(busy), .7);
     },
     press(i = 0) { return play(() => strike(PITCH[i % PITCH.length], 0.06)); },
-    land(i)  { play(() => strike(PITCH[i % PITCH.length] * .88, 0.06)); }                          // set back down
+    land(i)  { last = performance.now() + 200; play(() => strike(PITCH[i % PITCH.length] * .88, 0.06)); }                          // set back down
   };
 })();
 
