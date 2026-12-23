@@ -25,7 +25,7 @@ const TABS = {
   Look: {
     corner: ["Corners", 0, 16, 1, "px", "How round the tiles are"],
     gap: ["Gap", 0, 36, 1, "px", "Space between tiles"],
-    stage: ["Space", 120, 520, 10, "px", "Height of the space above the tiles"],
+    stage: ["Space", 0, 960, 10, "px", "Height of the space above the tiles"],
     line: ["Outline", 0, 200, 10, "%", "Strength of the thin edge"],
     fade: ["Fade", 68, 100, 1, "%", "How much the page fades behind an open tile"]
   },
@@ -88,7 +88,7 @@ function draw() {
     q(`[data-undo="${k}"]`).disabled = feel[k] === FEEL[k];
   }
 }
-function save() { try { localStorage.setItem("feel", JSON.stringify(Object.fromEntries(KEYS.map(k => [k, feel[k]])))); } catch {} }
+function save() { try { localStorage.setItem("feel", JSON.stringify(Object.fromEntries(KEYS.filter(k => feel[k] !== FEEL[k]).map(k => [k, feel[k]])))); } catch {} }
 box.addEventListener("input", e => {
   const k = e.target.dataset.k, v = parseFloat(e.target.value);
   if (!k || !(v >= +e.target.min && v <= +e.target.max)) return;

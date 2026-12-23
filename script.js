@@ -21,14 +21,14 @@ const FEEL = {
   // look
   corner: 8,        // corner radius
   gap: 18,          // space between tiles
-  stage: 320,       // height of the space above the tiles
+  stage: 480,       // height of the space above the tiles
   line: 100,        // % outline strength
   fade: 84,         // % the page fades behind an open tile
   // sound
   volume: 100, pitch: 100, ring: 100, hover: 100, variety: 100      // all %
 };
 const feel = { ...FEEL };
-try { const kept = JSON.parse(localStorage.getItem("feel") || "{}"); for (const k in FEEL) if (Number.isFinite(kept[k])) feel[k] = kept[k]; } catch {}
+try { const kept = JSON.parse(localStorage.getItem("feel") || "{}"); for (const k in FEEL) if (Number.isFinite(kept[k]) && !(k === "stage" && kept[k] === 320)) feel[k] = kept[k]; } catch {}
 function dress() {                                  // hand the values to the stylesheet
   const set = (k, v) => document.documentElement.style.setProperty(k, v);
   set("--space", feel.gap + "px"); set("--stage", feel.stage + "px"); set("--corner", feel.corner + "px"); set("--rule", `rgb(24 32 58 / ${feel.line * .0016})`);
@@ -382,7 +382,7 @@ function fromHash() {
   if (location.hash === "#tune" && !window.tuner) {
     window.tuner = { FEEL, feel, shape, weigh, speed, dress, tink: soft => { sound.wake(); soft ? sound.hover(0) : sound.press(1); },
       open: () => $("#tile-project-1").click(), close: closeTile, isOpen: () => panel.open };
-    document.body.append(el("script", { src: "tune.js?v=16" }));
+    document.body.append(el("script", { src: "tune.js?v=17" }));
   }
   const t = TILES.find(t => "#" + t.id === location.hash);
   if (t && !t.link) openTile(t, $("#tile-" + t.id));
