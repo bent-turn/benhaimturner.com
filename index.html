@@ -8,20 +8,19 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Varela+Round&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
-  <header>
+  <header id="bar">
     <h1>benhaimturner.com</h1>
+    <nav id="filters" aria-label="Filter the gallery">
+      <button class="key" type="button" data-type="all" aria-pressed="true">All</button>
+      <button class="key" type="button" data-type="project" aria-pressed="false">Projects</button>
+      <button class="key" type="button" data-type="video" aria-pressed="false">Videos</button>
+      <button class="key" type="button" data-type="post" aria-pressed="false">Writing</button>
+    </nav>
     <button id="sound" class="key" type="button" aria-pressed="true">Sound on</button>
   </header>
-
-  <nav id="filters" aria-label="Filter tiles">
-    <button class="key" type="button" data-type="all" aria-pressed="true">All</button>
-    <button class="key" type="button" data-type="project" aria-pressed="false">Projects</button>
-    <button class="key" type="button" data-type="video" aria-pressed="false">Videos</button>
-    <button class="key" type="button" data-type="post" aria-pressed="false">Writing</button>
-  </nav>
 
   <section id="showcase" aria-label="Showcase"></section>
 
@@ -42,7 +41,7 @@
     </div>
   </dialog>
 
-  <script src="content.js?v=17"></script>
-  <script src="script.js?v=17"></script>
+  <script src="content.js?v=18"></script>
+  <script src="script.js?v=18"></script>
 </body>
 </html>

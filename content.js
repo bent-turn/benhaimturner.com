@@ -1,50 +1,56 @@
 /* ============================================================
-   EVERYTHING ON THE SITE LIVES IN THIS LIST. One { } block = one tile.
+   THE GALLERY. One { } block = one square.
 
-   id     short name for links, e.g. benhaimturner.com/#project-1
-   type   "project", "video", "post" or "other" (used by the filter buttons)
-   size   "small" or "wide"
-   title  name shown on the tile
-   image  your picture, e.g. "images/photo.jpg" (put the file in the images folder). Leave "" for a plain tile
-   alt    a few words saying what the picture shows
+   id      short name for links, e.g. benhaimturner.com/#project-1
+   type    "project", "video", "post" or "other" (used by the filter buttons)
+   title   its name
+   image   the cover picture, e.g. "images/photo.jpg" (put the file in the images folder).
+           Leave "" for a plain square with its title on it
+   alt     a few words saying what the cover shows
 
    Optional:
-   color  "blue" for a blue tile (best on just one)
-   note   small line under the title
-   date   "2026-12-22"
-   video  a YouTube link; it plays inside the opened tile
-   link   a web address; the tile goes straight there instead of opening
-   body   list of paragraphs. A picture between them: { image: "images/x.jpg", alt: "..." }
+   note    one short line under the title
+   date    "2026-12"
+   media   more to flip through once it's open, in order. Each is one of:
+             "images/another.jpg"
+             { image: "images/another.jpg", alt: "what it shows" }
+             { video: "a YouTube link" }
+             { model: "models/part.glb", alt: "what it is", image: "images/part.jpg" }
+           With no cover picture, the first video's thumbnail is used
+   body    list of paragraphs. A picture between them: { image: "images/x.jpg", alt: "..." }
+   link    a web address; the square goes straight there instead of opening
+   color   "blue" for a blue square (best on just one)
 
-   NEW BLOG POST: copy a block, set type: "post", add a date, write the body.
+   NEW PIECE: copy a block, change the id, and put it where you want it in the order.
    ============================================================ */
 const TILES = [
-  { id: "about", type: "other", size: "small", color: "blue", title: "About me", image: "", alt: "",
+  { id: "about", type: "other", color: "blue", title: "About me", image: "", alt: "",
     body: ["Placeholder text."] },
 
-  { id: "project-1", type: "project", size: "wide", title: "Project 1", image: "images/dropper.jpeg", alt: "Placeholder description",
+  { id: "project-1", type: "project", title: "Project 1", image: "images/dropper.jpeg", alt: "Placeholder description",
+    note: "Placeholder line", date: "", media: [],
     body: ["Placeholder text."] },
 
   /* When the Spec3D site is live, add   link: "https://its-address"   and this tile goes straight there. */
-  { id: "spec3d", type: "project", size: "wide", title: "Spec3D", image: "", alt: "",
+  { id: "spec3d", type: "project", title: "Spec3D", image: "", alt: "",
     body: ["Placeholder text."] },
 
-  { id: "video", type: "video", size: "wide", title: "Videos", image: "", alt: "",
+  { id: "video", type: "video", title: "Videos", image: "", alt: "",
     body: ["Placeholder text."] },
 
-  { id: "project-2", type: "project", size: "small", title: "Project 2", image: "", alt: "",
+  { id: "project-2", type: "project", title: "Project 2", image: "", alt: "",
     body: ["Placeholder text."] },
 
-  { id: "project-3", type: "project", size: "wide", title: "Project 3", image: "", alt: "",
+  { id: "project-3", type: "project", title: "Project 3", image: "", alt: "",
     body: ["Placeholder text."] },
 
-  { id: "project-4", type: "project", size: "small", title: "Project 4", image: "", alt: "",
+  { id: "project-4", type: "project", title: "Project 4", image: "", alt: "",
     body: ["Placeholder text."] },
 
-  { id: "writing", type: "post", size: "wide", title: "Writing", image: "", alt: "",
+  { id: "writing", type: "post", title: "Writing", image: "", alt: "",
     body: ["Placeholder text."] },
 
-  { id: "other-1", type: "other", size: "small", title: "Title", image: "", alt: "",
+  { id: "other-1", type: "other", title: "Title", image: "", alt: "",
     body: ["Placeholder text."] }
 ];
 

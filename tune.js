@@ -23,8 +23,9 @@ const TABS = {
     sway: ["Period", .5, 5.5, .1, "s", "Seconds from one side to the other"]
   },
   Look: {
-    corner: ["Corners", 0, 16, 1, "px", "How round the tiles are"],
-    gap: ["Gap", 0, 36, 1, "px", "Space between tiles"],
+    corner: ["Corners", 0, 16, 1, "px", "How round the squares are"],
+    size: ["Size", 160, 340, 5, "px", "Bigger squares, fewer per row (computers)"],
+    gap: ["Gap", 0, 56, 1, "px", "Space between the squares"],
     stage: ["Space", 0, 960, 10, "px", "Height of the space above the tiles"],
     line: ["Outline", 0, 200, 10, "%", "Strength of the thin edge"],
     fade: ["Fade", 68, 100, 1, "%", "How much the page fades behind an open tile"]
