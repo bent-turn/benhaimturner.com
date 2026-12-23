@@ -21,16 +21,17 @@ const FEEL = {
   // look
   corner: 8,        // corner radius
   gap: 18,          // space between tiles
+  stage: 320,       // height of the space above the tiles
   line: 100,        // % outline strength
   fade: 84,         // % the page fades behind an open tile
   // sound
-  volume: 100, pitch: 100, ring: 100, hover: 100      // all %
+  volume: 100, pitch: 100, ring: 100, hover: 100, variety: 100      // all %
 };
 const feel = { ...FEEL };
 try { const kept = JSON.parse(localStorage.getItem("feel") || "{}"); for (const k in FEEL) if (Number.isFinite(kept[k])) feel[k] = kept[k]; } catch {}
 function dress() {                                  // hand the values to the stylesheet
   const set = (k, v) => document.documentElement.style.setProperty(k, v);
-  set("--space", feel.gap + "px"); set("--corner", feel.corner + "px"); set("--rule", `rgb(24 32 58 / ${feel.line * .0016})`);
+  set("--space", feel.gap + "px"); set("--stage", feel.stage + "px"); set("--corner", feel.corner + "px"); set("--rule", `rgb(24 32 58 / ${feel.line * .0016})`);
   set("--veil", feel.fade / 100); set("--swell", 1 + feel.swell / 100); set("--press", 1 - feel.press / 100); set("--quick", feel.quick + "ms");
   set("--drift", feel.drift / 100); set("--sway", feel.sway + "s");
 }
@@ -79,15 +80,15 @@ const sound = (() => {
   }
   /* One fingernail tap on a glazed tile. A small stiff plate rings at a few unrelated
      pitches at once, the high ones dying first, all gone in a fraction of a second.
-     Every strike lands slightly differently, so repeats never sound copied. */
+       Every strike differs by a hair, so repeats never sound copied. lands slightly differently, so repeats never sound copied. */
   function strike(pitch, level, ring = 1, at = 0) {
     ring *= feel.ring / 100; pitch *= feel.pitch / 100; level *= feel.volume / 100;
-    const t = ctx.currentTime + at, f = pitch * (0.975 + Math.random() * 0.05), hit = level * (0.8 + Math.random() * 0.4);
+    const t = ctx.currentTime + at, v = feel.variety / 100, near = by => 1 + (Math.random() * 2 - 1) * by * v, f = pitch * near(0.003), hit = level * near(0.04);
     for (const [ratio, loud, decay] of [[1, 1, .045], [1.73, .5, .032], [2.41, .3, .022], [3.27, .13, .014]]) {
       const o = ctx.createOscillator(), g = ctx.createGain(), d = decay * ring;
-      o.frequency.value = f * ratio * (0.994 + Math.random() * 0.012);
+      o.frequency.value = f * ratio * near(0.001);
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(hit * loud * (0.7 + Math.random() * 0.6), t + 0.0015);
+      g.gain.linearRampToValueAtTime(hit * loud * near(0.05), t + 0.0015);
       g.gain.setTargetAtTime(0, t + 0.0015, d / 3);
       o.connect(g).connect(out); o.start(t); o.stop(t + d * 2.5);
     }
@@ -96,7 +97,9 @@ const sound = (() => {
     g.gain.setValueAtTime(hit * .5, t); g.gain.setTargetAtTime(0, t, 0.0025);
     s.connect(b).connect(g).connect(out); s.start(t); s.stop(t + 0.03);
   }
-  const PITCH = [2150, 2420, 1930, 2290, 2560, 2040, 2680, 2180, 2480];   // no two tiles are fired alike
+  /* Every tile is nearly, but not exactly, the same note: at most 1% either side. */
+  const LEAN = [0, .6, -.7, .3, 1, -.4, .8, -1, -.2];
+  const note = (i = 0) => 2250 * (1 + LEAN[i % LEAN.length] * .01 * feel.variety / 100);
   let last = 0, busy = 0;
   return {
     get on() { return on; },
@@ -106,10 +109,10 @@ const sound = (() => {
       const now = performance.now();
       if (!on || !ctx || ctx.state !== "running" || now - last < 70) return;
       busy = busy * Math.exp((last - now) / 900) + 1; last = now;
-      strike(PITCH[i % PITCH.length] * 1.12, 0.02 * feel.hover / 100 / Math.sqrt(busy), .7);
+      strike(note(i), 0.02 * feel.hover / 100 / Math.sqrt(busy), .7);
     },
-    press(i = 0) { return play(() => strike(PITCH[i % PITCH.length], 0.06)); },
-    land(i)  { last = performance.now() + feel.time * feel.closing / 100 + 150; play(() => strike(PITCH[i % PITCH.length] * .88, 0.06)); }                          // set back down
+    press(i = 0) { return play(() => strike(note(i), 0.06)); },
+    land(i)  { last = performance.now() + feel.time * feel.closing / 100 + 150; play(() => strike(note(i) * .97, 0.06)); }                          // set back down
   };
 })();
 
@@ -134,6 +137,35 @@ TILES.forEach((t, i) => {
   tile.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") sound.hover(i); });
   tile.addEventListener("focus", () => { if (tile.matches(":focus-visible")) sound.hover(i); });
   if (!t.link) tile.addEventListener("click", () => openTile(t, tile));
+});
+
+/* ---------- The space above the tiles ---------- */
+const showcase = $("#showcase");
+showcase.hidden = !SHOWCASE.length;
+if (SHOWCASE.some(f => f.items.some(x => x.model)))   // the 3D viewer is only downloaded when there is a model to show
+  document.head.append(el("script", { type: "module", src: "https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js" }));
+SHOWCASE.forEach(f => {
+  const frame = el("div", { className: "frame " + (f.size === "wide" ? "broad" : "slim") + (f.items.length ? "" : " empty") });
+  const reel = el("div", { className: "reel" });
+  if (!f.items.length) reel.append(el("span", { textContent: f.label || "" }));
+  f.items.forEach(x => {
+    if (x.model) {
+      const m = document.createElement("model-viewer");
+      for (const [k, v] of Object.entries({ src: x.model, alt: x.alt || "", "camera-controls": "", "auto-rotate": "", "disable-zoom": "", "interaction-prompt": "none", "touch-action": "pan-y", "shadow-intensity": "0", "tone-mapping": "neutral" })) m.setAttribute(k, v);
+      reel.append(m);
+    } else reel.append(el("img", { src: x.image, alt: x.alt || "" }));
+  });
+  frame.append(reel);
+  if (f.items.length > 1) for (const [way, sign, name] of [[-1, "←", "Previous"], [1, "→", "Next"]]) {
+    const b = el("button", { type: "button", className: "key turn " + (way < 0 ? "back" : "on"), textContent: sign });
+    b.setAttribute("aria-label", name);
+    b.addEventListener("click", () => {
+      const n = f.items.length, at = Math.round(reel.scrollLeft / reel.clientWidth);
+      reel.scrollTo({ left: (at + way + n) % n * reel.clientWidth, behavior: still.matches ? "auto" : "smooth" });
+    });
+    frame.append(b);
+  }
+  showcase.append(frame);
 });
 
 /* A tap on a tile. On touch it waits a moment, so scrolling past doesn't count. */
@@ -334,6 +366,7 @@ $("#filters").addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
   document.querySelectorAll("#filters button").forEach(x => x.setAttribute("aria-pressed", x === b));
+  showcase.hidden = b.dataset.type !== "all" || !SHOWCASE.length;
   document.querySelectorAll(".tile").forEach(t => t.hidden = b.dataset.type !== "all" && t.dataset.type !== b.dataset.type);
 });
 const soundKey = $("#sound");
@@ -343,13 +376,14 @@ document.addEventListener("keydown", e => {
   if (e.key.toLowerCase() === "m" && !e.metaKey && !e.ctrlKey && !e.altKey) { sound.toggle(); showSound(); }
 });
 showSound();
+document.querySelectorAll("#filters button").forEach(b => b.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") sound.hover(0); }));
 
-/* A link such as benhaimturner.com/#flywheel opens that tile. */
+/* A link such as benhaimturner.com/#project-1 opens that tile. */
 function fromHash() {
   if (location.hash === "#tune" && !window.tuner) {
     window.tuner = { FEEL, feel, shape, weigh, speed, dress, tink: soft => { sound.wake(); soft ? sound.hover(0) : sound.press(1); },
       open: () => $("#tile-project-1").click(), close: closeTile, isOpen: () => panel.open };
-    document.body.append(el("script", { src: "tune.js?v=14" }));
+    document.body.append(el("script", { src: "tune.js?v=15" }));
   }
   const t = TILES.find(t => "#" + t.id === location.hash);
   if (t && !t.link) openTile(t, $("#tile-" + t.id));

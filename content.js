@@ -47,3 +47,15 @@ const TILES = [
   { id: "other-1", type: "other", size: "small", title: "Title", image: "", alt: "",
     body: ["Placeholder text."] }
 ];
+
+/* ============================================================
+   THE SPACE ABOVE THE TILES (shown under "All").
+   Each frame has a size, "small" or "wide", and a list of items. More than one item gets arrows.
+     A picture:   { image: "images/headshot.jpg", alt: "what it shows" }
+     A 3D model:  { model: "models/part.glb", alt: "what it is" }     (visitors can spin it)
+   Leave items empty for a blank frame. To remove the space, make it:  const SHOWCASE = [];
+   ============================================================ */
+const SHOWCASE = [
+  { size: "small", label: "Headshot", items: [] },
+  { size: "wide", label: "CAD designs", items: [] }
+];

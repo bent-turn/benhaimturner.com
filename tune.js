@@ -25,6 +25,7 @@ const TABS = {
   Look: {
     corner: ["Corners", 0, 16, 1, "px", "How round the tiles are"],
     gap: ["Gap", 0, 36, 1, "px", "Space between tiles"],
+    stage: ["Space", 120, 520, 10, "px", "Height of the space above the tiles"],
     line: ["Outline", 0, 200, 10, "%", "Strength of the thin edge"],
     fade: ["Fade", 68, 100, 1, "%", "How much the page fades behind an open tile"]
   },
@@ -32,7 +33,8 @@ const TABS = {
     volume: ["Volume", 0, 200, 5, "%", "Every tink"],
     pitch: ["Pitch", 50, 150, 2, "%", "Lower is deeper"],
     ring: ["Ring", 20, 180, 5, "%", "How long each tink rings"],
-    hover: ["Hover", 0, 200, 10, "%", "Volume of the hover tinks (computers)"]
+    hover: ["Hover", 0, 200, 10, "%", "Volume of the hover tinks (computers)"],
+    variety: ["Variety", 0, 200, 10, "%", "How much tinks differ; 0 is identical"]
   }
 };
 const KEYS = Object.keys(FEEL);
