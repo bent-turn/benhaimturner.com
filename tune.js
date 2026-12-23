@@ -7,7 +7,7 @@ box.id = "tuner"; box.setAttribute("aria-label", "Tune the motion");
 box.innerHTML = `
 <style>
 #tuner { position: fixed; z-index: 5; left: 50%; bottom: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(460px, calc(100vw - 20px)); padding: 14px 16px;
-  background: #fff; border-radius: 10px; box-shadow: 0 0 0 1px var(--rule), 0 24px 60px -20px rgb(24 32 58 / .5); font-size: 15px; }
+  background: #fff; border-radius: 10px; border: 1px solid #c9ccd3; font-size: 15px; }
 #tuner svg { display: block; width: 100%; height: 92px; overflow: visible; }
 #tuner p { margin: 6px 0 4px; color: var(--quiet); font-size: 14px; line-height: 1.35; }
 #tuner .row { display: grid; grid-template-columns: 52px minmax(0, 1fr) 70px; align-items: center; gap: 10px; min-height: 42px; }

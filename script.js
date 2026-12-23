@@ -146,10 +146,6 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 let from = null, closing = false;
 const setHash = h => { try { history.replaceState(null, "", h || location.pathname + location.search); } catch {} };
 
-/* Picking a tile up. One solid plate changes size and place; the picture rides on it and
-   nothing is ever see-through. Everything is set together, once per frame, so no part can lag.
-   p = 0 lying in the grid, p = 1 held in front of you. */
-const mover = $("#mover"), plate = $("#plate"), sheet = $("#sheet"), veil = $("#veil"), artBox = $("#panel-art");
 /* Speed over time is  t^a * (1 - t)^b : zero at both ends, peaking early. Adding it up gives the position. */
 const feel = { ...FEEL };
 try { Object.assign(feel, JSON.parse(localStorage.getItem("feel") || "{}")); } catch {}
@@ -163,75 +159,85 @@ function shape() {
 const weigh = t => { const x = t * (path.length - 1), i = Math.floor(x); return i >= path.length - 1 ? 1 : path[i] + (path[i + 1] - path[i]) * (x - i); };
 shape();
 const clamp = x => Math.min(1, Math.max(0, x)), mix = (a, b, p) => a + (b - a) * p;
-let ghost = null, frame = 0, held = 0, plan = null;
 
-function measure() {
-  const cap = from.querySelector(".cap"), pic = cap.querySelector("img"), box = cap.getBoundingClientRect();
+/* Picking a tile up. For the trip, a stand-in made of ready-painted layers (.flight) takes over.
+   Those layers only slide, scale and fade, which the graphics chip does by itself at the screen's
+   full frame rate; nothing is laid out or painted on the way. p = 0 in the grid, p = 1 in front of you. */
+const mover = $("#mover"), sheet = $("#sheet"), veil = $("#veil"), artBox = $("#panel-art");
+let flight = null, tilt = [0, 0];
+
+function build() {
+  const cap = from.querySelector(".cap"), pic = cap.querySelector("img"), art = pic && artBox.querySelector("img"), box = cap.getBoundingClientRect();
   const turn = new DOMMatrix(getComputedStyle(from).transform), size = new DOMMatrix(getComputedStyle(cap).transform).a;
-  const w = cap.offsetWidth * size, h = cap.offsetHeight * size;
-  const a = { w, h, x: box.x + box.width / 2 - w / 2, y: box.y + box.height / 2 - h / 2 };
-  const art = pic && artBox.querySelector("img");
-  const b = { x: innerWidth / 2 - sheet.offsetWidth / 2, y: panel.clientHeight / 2 - sheet.offsetHeight / 2, w: sheet.offsetWidth, h: sheet.offsetHeight };
-  plan = { a, b, art, angle: Math.atan2(turn.b, turn.a) * 57.2958, blue: from.classList.contains("blue") };
+  const W = sheet.offsetWidth, H = sheet.offsetHeight, w = cap.offsetWidth * size, h = cap.offsetHeight * size, s0 = w / W;
+  const blue = from.classList.contains("blue"), tall = Math.max(H, h / s0) + 2, round = 8 / s0;
+  const f = { W, H, w, h, s0, tall, cx: box.x + box.width / 2, cy: box.y + box.height / 2, scroll: -$("#panel-scroll").scrollTop,
+              angle: Math.atan2(turn.b, turn.a) * 57.2958, parts: {}, anims: [], held: 0 };
+  sheet.style.borderRadius = round + "px";
+  const layer = (name, into, css) => { const e = el("div", { className: "layer " + name }); e.style.cssText = css; into.append(e); return f.parts[name] = e; };
+  const root = f.root = el("div", { className: "flight" + (blue ? " blue" : "") }); root.setAttribute("aria-hidden", "true");
+  const body = layer("body", root, `width:${W}px;height:${tall}px`);
+  const top = layer("top", body, `height:${tall}px;border-radius:${round}px`);         // rounds the top corners
+  const end = layer("end", top, `height:${tall}px;border-radius:${round}px`);          // rounds the bottom ones, wherever the bottom is
+  const inside = layer("inside", end, `height:${tall}px`);
   if (art) {
-    const ph = pic.offsetHeight * size, ah = artBox.offsetHeight, nw = art.naturalWidth || 4, nh = art.naturalHeight || 3;
-    Object.assign(plan, { ph, ah, top: -$("#panel-scroll").scrollTop,
-      zoom: Math.max(w / nw, ph / nh) / (Math.max(b.w / nw, ah / nh) * w / b.w) });
+    f.ph = pic.offsetHeight * size; f.ah = artBox.offsetHeight;
+    const nw = pic.naturalWidth || 4, nh = pic.naturalHeight || 3;
+    f.zoom = Math.max(w / nw, f.ph / nh) / (Math.max(W / nw, f.ah / nh) * s0);
+    const shot = pic.cloneNode(); shot.className = "layer shot"; shot.style.cssText = `width:${W}px;height:${f.ah}px`; inside.append(shot); f.parts.shot = shot;
   }
+  const words = layer("words", inside, `height:${tall}px`), real = $("#panel-text"), text = real.cloneNode(true);
+  text.classList.add("layer"); text.style.padding = getComputedStyle(real).padding; words.append(text); f.parts.text = text;
+  const tag = from.querySelector(".label").cloneNode(true);
+  layer("tag" + (art ? " pictured" : ""), words, "").append(tag);
+  f.parts.tag = tag.parentNode;
+  tag.style.cssText = `width:${cap.offsetWidth}px;height:${art ? 54 : cap.offsetHeight}px;transform:scale(${size / s0})`;
+  const shut = $("#close").cloneNode(true), look = getComputedStyle($("#close"));
+  shut.style.cssText = `background:${look.backgroundColor};color:${look.color}`; top.append(shut); f.parts.shut = shut;
+  panel.append(root);
+  return f;
 }
-function pose(p) {
-  held = p;
-  const { a, b, art, angle, blue } = plan;
-  const x = mix(a.x, b.x, p), y = mix(a.y, b.y, p), w = mix(a.w, b.w, p), h = mix(a.h, b.h, p), s = w / b.w;
-  let sy = y;
-  if (art) {                                                         // keep the middle of the picture on the middle of the picture
-    const half = mix(plan.ph, plan.ah, p) / 2, mid = mix(a.y + plan.ph / 2, b.y + plan.top + plan.ah / 2, p);
-    sy = mid - (plan.top + plan.ah / 2) * s;
-    const trim = Math.max(0, plan.ah / 2 - half / s);
-    artBox.style.clipPath = `inset(${trim}px 0px)`;
-    art.style.transform = `scale(${mix(plan.zoom, 1, p)})`;
+/* Where every layer belongs at p. */
+function pose(f, p) {
+  const { W, H, tall, s0 } = f, w = mix(f.w, W, p), h = mix(f.h, H, p), s = w / W, long = h / s;
+  const cx = mix(f.cx, innerWidth / 2, p), cy = mix(f.cy, panel.clientHeight / 2, p), y = v => `translate3d(0px, ${v}px, 0px)`;
+  const o = {
+    root: { transform: `rotateX(${tilt[0] * p}deg) rotateY(${tilt[1] * p}deg)` },
+    body: { transform: `translate3d(${cx}px, ${cy}px, 0px) rotate(${f.angle * (1 - p)}deg) scale(${s}) translate(${-W / 2}px, ${-long / 2}px)` },
+    end: { transform: y(long - tall) }, inside: { transform: y(tall - long) },
+    text: { opacity: clamp((p - .6) / .4), transform: y(f.ah ? 0 : f.scroll) }, shut: { opacity: clamp((p - .6) / .4) },
+    tag: { opacity: 1 - clamp(p / .35), transform: y(f.ah ? 0 : (long - f.h / s0) / 2) }
+  };
+  if (f.ah) {                                                        // the picture keeps its middle; the plain part slides over its lower edge
+    const mid = mix(f.cy - f.h / 2 + f.ph / 2, panel.clientHeight / 2 - H / 2 + f.scroll + f.ah / 2, p) - (cy - h / 2);
+    o.shot = { transform: `translate3d(0px, ${mid / s - f.ah / 2}px, 0px) scale(${mix(f.zoom, 1, p)})` };
+    o.words = { transform: y(mix(f.ph, f.ah + f.scroll, p) / s) };
   }
-  const round = mix(8, 10, p);
-  mover.style.transformOrigin = `${x + w / 2}px ${y + h / 2}px`;
-  mover.style.transform = `rotate(${angle * (1 - p)}deg)`;
-  plate.style.cssText = `display:block;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${round}px;` +
-    `box-shadow:${blue ? "" : "inset 0 0 0 1px var(--rule),"} 0 ${mix(12, 40, p)}px ${mix(28, 70, p)}px ${mix(-18, -34, p)}px rgb(24 32 58 / ${mix(.34, .5, p)})`;
-  sheet.style.transform = `translate(${x - b.x}px, ${sy - b.y}px) scale(${s})`;
-  const cutTop = (y - sy) / s, cutEnd = b.h - (y + h - sy) / s;
-  sheet.style.clipPath = `inset(${Math.max(0, cutTop)}px 0px ${Math.max(0, cutEnd)}px round ${round / s}px)`;
-  ghost.style.transform = `translate(${x}px, ${art ? y + mix(0, h - a.h * w / a.w, p) : y + (h - a.h * w / a.w) / 2}px) scale(${w / a.w})`;
-  ghost.style.opacity = 1 - clamp(p / .35);
-  $("#panel-text").style.opacity = $("#close").style.opacity = clamp((p - .6) / .4);
-  veil.style.opacity = p;
-}
-function atRest() {                                                  // hand over to the plain, scrollable card
-  for (const x of [mover, plate, sheet, artBox, $("#panel-text"), $("#close"), veil]) x.style.cssText = "";
-  if (plan?.art) plan.art.style.transform = "";
-  sheet.classList.remove("moving"); ghost?.remove(); ghost = null; plan = null;
+  return o;
 }
 function carry(up, done) {
-  cancelAnimationFrame(frame);
-  mover.style.transform = "";
-  if (!plan) {                                                       // starting from rest
-    measure();
-    ghost = from.querySelector(".label").cloneNode(true);
-    const wrap = el("div", { className: "ghost" + (plan.blue ? " blue" : "") });
-    const inner = from.querySelector(".cap").cloneNode(false);
-    inner.append(ghost); wrap.append(inner); ghost = wrap;
-    if (plan.art) ghost.classList.add("pictured");
-    const k = plan.a.w / from.offsetWidth;                           // the tile may be swollen by hover
-    ghost.style.width = from.offsetWidth + "px"; ghost.style.height = from.offsetHeight + "px";
-    plan.k = k; ghost.firstChild.style.cssText = `transform:scale(${k});transform-origin:0 0`;
-    mover.append(ghost); sheet.classList.add("moving"); plate.className = plan.blue ? "blue" : "";
+  if (!flight) { flight = build(); flight.held = up ? 0 : 1; }
+  else flight.held = mix(flight.first, flight.last, weigh(clamp((performance.now() - flight.begin) / flight.ms)));   // turned around mid-air
+  const f = flight, ms = still.matches ? 1 : feel.time * (feel.slow || 1), N = Math.min(120, Math.max(24, Math.round(ms / 5)));
+  f.first = f.held; f.last = up ? 1 : 0; f.ms = ms;
+  const frames = {}, veils = [];
+  for (let i = 0; i <= N; i++) {
+    const p = i === N ? f.last : mix(f.first, f.last, weigh(i / N)), o = pose(f, p);
+    for (const name in o) (frames[name] ||= []).push(o[name]);
+    veils.push({ opacity: p });
   }
-  const first = held, last = up ? 1 : 0, begin = performance.now(), ms = still.matches ? 1 : feel.time * (feel.slow || 1);
-  pose(first);
-  const step = now => {
-    const t = clamp((now - begin) / ms);
-    if (t < 1) { pose(mix(first, last, weigh(t))); frame = requestAnimationFrame(step); } else { pose(last); done(); }
-  };
-  frame = requestAnimationFrame(step);
+  const how = { duration: ms, fill: "both", easing: "linear" }, old = f.anims;
+  f.anims = [veil.animate(veils, how)];
+  for (const name in frames) f.anims.push((name === "root" ? f.root : f.parts[name]).animate(frames[name], how));
+  old.forEach(a => a.cancel());
+  sheet.style.opacity = 0; document.body.classList.add("busy");
+  f.begin = performance.now();
+  const mine = f.anims[0];
+  mine.finished.then(() => { if (flight === f && f.anims[0] === mine) done(f); }, () => {});
 }
+const later = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
+function putAway(f) { f.anims.forEach(a => a.cancel()); f.root.remove(); }
+
 function youtube(url) {
   const m = String(url).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);
   return m && "https://www.youtube-nocookie.com/embed/" + m[1];
@@ -253,18 +259,22 @@ function openTile(t, tile) {
   panel.showModal(); $("#panel-scroll").scrollTop = 0;
   sheet.classList.toggle("blue", t.color === "blue");
   setHash("#" + t.id);
-  held = 0;
-  carry(true, atRest);
+  tilt = [0, 0]; mover.style.transform = "";
+  carry(true, f => {                                 // hand over to the real card, then clear the stand-in away
+    sheet.style.opacity = ""; flight = null; later(() => putAway(f));
+  });
   tile.classList.add("held");
 }
 function closeTile() {
   if (!panel.open || closing) return;
   closing = true; sound.land([...grid.children].indexOf(from));
-  if (!plan) held = 1;
-  carry(false, () => {
-    from.classList.remove("held");                   // the real tile is back before the moving one goes, in the same frame
-    panel.close(); atRest(); artBox.replaceChildren();
-    setHash(""); closing = false;
+  carry(false, f => {
+    from.classList.remove("held");                   // the real tile is back first, then the stand-in goes
+    later(() => {
+      panel.close(); putAway(f); flight = null; artBox.replaceChildren();
+      sheet.style.opacity = ""; mover.style.transform = ""; document.body.classList.remove("busy");
+      setHash(""); closing = false;
+    });
   });
 }
 $("#close").addEventListener("click", closeTile);
@@ -273,7 +283,9 @@ panel.addEventListener("click", e => { if (e.target === panel || e.target === ve
 /* The held tile tips a little toward the mouse. */
 panel.addEventListener("pointermove", e => {
   if (e.pointerType !== "mouse" || still.matches || closing || $("#panel-art iframe")) return;
-  if (!plan) mover.style.transform = `rotateX(${(.5 - e.clientY / innerHeight) * 3}deg) rotateY(${(e.clientX / innerWidth - .5) * 3}deg)`;
+  if (flight) return;
+  tilt = [(.5 - e.clientY / innerHeight) * 3, (e.clientX / innerWidth - .5) * 3];
+  mover.style.transform = `rotateX(${tilt[0]}deg) rotateY(${tilt[1]}deg)`;
 
 });
 /* The page behind stays put while a tile is up. */
@@ -301,7 +313,7 @@ showSound();
 function fromHash() {
   if (location.hash === "#tune" && !window.tuner) {
     window.tuner = { FEEL, feel, shape, weigh, speed, open: () => $("#tile-ball-drop").click(), close: closeTile, isOpen: () => panel.open };
-    document.body.append(el("script", { src: "tune.js?v=11" }));
+    document.body.append(el("script", { src: "tune.js?v=12" }));
   }
   const t = TILES.find(t => "#" + t.id === location.hash);
   if (t && !t.link) openTile(t, $("#tile-" + t.id));

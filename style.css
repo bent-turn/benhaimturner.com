@@ -3,14 +3,12 @@
   color-scheme: light;
   --page: #f7f7f5;
   --tile: #fefefd;
-  --rule: #e3e4e2;
+  --rule: #dadcdb;
   --ink: #18203a;
   --quiet: #656c7e;
   --blue: #1438e0;
   --gap: 18px;
   --dart: .14s cubic-bezier(.2, .7, .2, 1);    /* quick, with a short settle */
-  --rest: 0 1px 1px rgb(24 32 58 / .04), 0 12px 28px -18px rgb(24 32 58 / .34);
-  --near: 0 1px 1px rgb(24 32 58 / .05), 0 20px 38px -20px rgb(24 32 58 / .44);
 }
 * { box-sizing: border-box; }
 body {
@@ -46,26 +44,27 @@ nav .key[aria-pressed="true"] { color: var(--ink); text-decoration: underline 2p
 .wide { flex: 3 1 33%; }
 .cap {
   position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: 8px;
-  background: var(--tile); box-shadow: inset 0 0 0 1px var(--rule), var(--rest);
-  transition: transform var(--dart), box-shadow var(--dart);
+  background: var(--tile); transition: transform var(--dart); will-change: transform;
 }
+/* a hairline, drawn on top so pictures get it too */
+.cap::after, #sheet::after, .layer.top::after, .layer.end::after { content: ""; position: absolute; inset: 0; border: 1px solid var(--rule); border-radius: inherit; pointer-events: none; }
+.tile.blue .cap::after, #sheet.blue::after, .flight.blue ::after { border: 0; }
 .label { display: grid; gap: 4px; padding: 16px; line-height: 1.15; font-size: clamp(22px, 2.5vw, 31px); text-wrap: balance; }
 .label b { font-weight: 400; }
 .label i { font-style: normal; font-size: 15px; line-height: 1.4; color: var(--quiet); }
 .cap > img { position: absolute; inset: 0 0 auto; width: 100%; height: calc(100% - 54px); object-fit: cover; }
 .cap > img + .label { position: absolute; inset: auto 0 0; height: 54px; padding: 0 18px; display: flex; align-items: center; gap: 12px; font-size: 19px; border-top: 1px solid var(--rule); }
-.tile.blue .cap { background: var(--blue); color: #fff; box-shadow: var(--rest); }
+.tile.blue .cap { background: var(--blue); color: #fff; }
 
 @media (hover: hover) {
   .tile:hover { z-index: 1; }
-  .tile:hover .cap { transform: scale(1.022); box-shadow: inset 0 0 0 1px var(--rule), var(--near); }
-  .tile.blue:hover .cap { box-shadow: var(--near); }
+  .tile:hover .cap { transform: scale(1.022); }
 }
 .tile.down .cap, .tile.down:hover .cap { transform: scale(.988); transition-duration: .04s; }
 .tile.held { background: #eff0ed; animation-play-state: paused; }     /* the empty spot */
 .tile.held .cap { visibility: hidden; }
 
-/* opened tile. While it moves, #plate is the solid tile, #sheet the picture and words on it, .ghost its old label */
+/* opened tile */
 #panel {
   position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none;
   margin: 0; padding: 0; border: 0; overflow: hidden; background: none; color: var(--ink); perspective: 1600px;
@@ -74,16 +73,21 @@ nav .key[aria-pressed="true"] { color: var(--ink); text-decoration: underline 2p
 #panel::backdrop { background: none; }
 #veil { position: absolute; inset: 0; background: rgb(247 247 245 / .84); }
 #mover { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; transition: transform .1s ease-out; }
-#plate { position: absolute; display: none; background: var(--tile); }
-#plate.blue { background: var(--blue); }
-#sheet { position: relative; width: min(860px, calc(100vw - 32px)); overflow: hidden; border-radius: 10px; background: var(--tile); pointer-events: auto; box-shadow: inset 0 0 0 1px var(--rule), 0 40px 70px -34px rgb(24 32 58 / .5); }
-#sheet.blue { background: var(--blue); color: #fff; box-shadow: 0 40px 70px -34px rgb(24 32 58 / .5); }
-#sheet.moving { background: none; box-shadow: none; transform-origin: 0 0; }
-#mover:has(.moving) { transition: none; }
-.ghost { position: absolute; left: 0; top: 0; transform-origin: 0 0; text-align: center; color: var(--ink); }
-.ghost.blue { color: #fff; }
-.ghost .cap { background: none; box-shadow: none; transition: none; }
-.ghost.pictured .label { position: absolute; inset: auto 0 0; height: 54px; padding: 0 18px; display: flex; align-items: center; gap: 12px; font-size: 19px; }
+#sheet { position: relative; width: min(860px, calc(100vw - 32px)); overflow: hidden; border-radius: 10px; background: var(--tile); pointer-events: auto; }
+#sheet.blue { background: var(--blue); color: #fff; }
+/* the stand-in that travels: see "Picking a tile up" in script.js */
+.flight { position: absolute; inset: 0; pointer-events: none; color: var(--ink); }
+.flight.blue { color: #fff; }
+.layer.top::after { inset: 0 0 auto; height: 40px; border-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.layer { position: absolute; left: 0; top: 0; width: 100%; will-change: transform, opacity; }
+.layer.body { transform-origin: 0 0; }
+.layer.top, .layer.end { overflow: hidden; }
+.layer.end, .layer.words { background: var(--tile); }
+.flight.blue .end, .flight.blue .words { background: var(--blue); }
+.layer.shot { object-fit: cover; }
+.tag .label { transform-origin: 0 0; text-align: center; place-items: center; align-content: center; }
+.tag.pictured .label { display: flex; align-items: center; gap: 12px; padding: 0 18px; font-size: 19px; border-top: 1px solid var(--rule); }
+.busy .tile { animation-play-state: paused; }
 #panel-scroll { max-height: min(760px, calc(100vh - 48px)); max-height: min(760px, calc(100dvh - 48px)); overflow-y: auto; overscroll-behavior: contain; }
 #panel-art > img { width: 100%; max-height: 440px; object-fit: cover; display: block; }
 #panel-art > iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; display: block; }
