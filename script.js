@@ -89,7 +89,9 @@ TILES.forEach((t, i) => {
   const label = el("span", { className: "label" });
   label.append(el("b", { textContent: t.title + (t.link ? " ↗" : "") }));
   if (t.note) label.append(el("i", { textContent: t.note }));
-  cap.style.setProperty("--at", `${-(i * 337 % 900)}px ${-(i * 211 % 900)}px`);   // each tile cut from a different patch of glaze
+  tile.style.setProperty("--phase", (-(i * 1.7 % 6)).toFixed(1) + "s");             // so they never drift in step
+  tile.style.setProperty("--lean", (i % 2 ? -1 : 1) * (t.size === "wide" ? .1 : .18) + "deg");
+  if (t.color === "blue") tile.classList.add("blue");
   cap.append(label); tile.append(cap); grid.append(tile);
 
   tile.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") sound.hover(i); });
@@ -134,23 +136,6 @@ function buzz() {
   if (navigator.vibrate) navigator.vibrate(5); else flip.click();
 }
 
-/* The light in the glaze: reflections slide as you scroll or move the mouse. */
-let mouse = .5, queued = false;
-function shine() {
-  queued = false;
-  const caps = [...document.querySelectorAll(".tile:not([hidden]) .cap")], spots = caps.map(c => c.getBoundingClientRect());
-  caps.forEach((c, i) => {
-    const s = spots[i];
-    if (s.bottom < -100 || s.top > innerHeight + 100) return;
-    const v = (s.left + s.width / 2) / innerWidth * -14 + (s.top / innerHeight - .4) * 34 + (mouse - .5) * 22;
-    c.style.setProperty("--light", v.toFixed(2) + "%");
-  });
-}
-const relight = () => { if (!queued) { queued = true; requestAnimationFrame(shine); } };
-addEventListener("scroll", relight, { passive: true }); addEventListener("resize", relight);
-addEventListener("pointermove", e => { if (e.pointerType === "mouse" && !panel.open) { mouse = e.clientX / innerWidth; relight(); } });
-relight();
-
 /* ---------- Opening and closing ---------- */
 const still = matchMedia("(prefers-reduced-motion: reduce)");
 let from = null, closing = false;
@@ -171,10 +156,11 @@ function carry(up) {
   running.forEach(a => a.cancel());
   const a = from.querySelector(".cap").getBoundingClientRect(), b = mover.getBoundingClientRect();
   const art = $("#panel-art").getBoundingClientRect(), hold = art.height ? art : b;           // photo stays lined up with photo
-  const ax = a.x + a.width / 2, ay = a.y + a.height / 2, bx = b.x + b.width / 2, by = hold.y + hold.height / 2;
+  const pic = from.querySelector(".cap > img")?.getBoundingClientRect() || a;
+  const ax = a.x + a.width / 2, ay = pic.y + pic.height / 2, bx = b.x + b.width / 2, by = hold.y + hold.height / 2;
   mover.style.transformOrigin = `50% ${by - b.y}px`;
   if (!ghost) { ghost = from.querySelector(".cap").cloneNode(true); ghost.classList.add("ghost"); panel.insertBefore(ghost, mover); }
-  Object.assign(ghost.style, { left: a.x + "px", top: a.y + "px", right: "auto", bottom: "auto", width: a.width + "px", height: a.height + "px" });
+  Object.assign(ghost.style, { left: a.x + "px", top: a.y + "px", right: "auto", bottom: "auto", width: a.width + "px", height: a.height + "px", transformOrigin: `50% ${ay - a.y}px` });
   const lean = Math.max(-1, Math.min(1, (bx - ax) / 300)) * 1.4 || .7;
   const g = [], m = [], v = [], words = [], N = 36;
   pathP = up ? spring : null;
@@ -211,7 +197,7 @@ function openTile(t, tile) {
   (t.body || []).forEach(b => text.append(typeof b === "string" ? el("p", { textContent: b }) : el("img", { src: b.image, alt: b.alt || "", loading: "lazy" })));
   from = tile;
   panel.showModal(); $("#panel-scroll").scrollTop = 0;
-  sheet.style.transform = "";
+  sheet.style.transform = ""; sheet.classList.toggle("blue", t.color === "blue");
   sound.open(TILES.indexOf(t)); setHash("#" + t.id);
   carry(true).then(() => { if (!closing) { running.forEach(a => a.cancel()); running = []; pathP = null; ghost?.remove(); ghost = null; } }, () => {});
   tile.classList.add("held");
@@ -233,7 +219,7 @@ panel.addEventListener("click", e => { if (e.target === panel || e.target === ve
 panel.addEventListener("pointermove", e => {
   if (e.pointerType !== "mouse" || still.matches || closing || $("#panel-art iframe")) return;
   sheet.style.transform = `rotateX(${(.5 - e.clientY / innerHeight) * 3}deg) rotateY(${(e.clientX / innerWidth - .5) * 3}deg)`;
-  sheet.style.setProperty("--light", (e.clientX / innerWidth - .5) * 16 + "%");
+
 });
 /* The page behind stays put while a tile is up. */
 for (const type of ["wheel", "touchmove"]) panel.addEventListener(type, e => {
@@ -247,7 +233,6 @@ $("#filters").addEventListener("click", e => {
   if (!b) return;
   document.querySelectorAll("#filters button").forEach(x => x.setAttribute("aria-pressed", x === b));
   document.querySelectorAll(".tile").forEach(t => t.hidden = b.dataset.type !== "all" && t.dataset.type !== b.dataset.type);
-  relight();
 });
 const soundKey = $("#sound");
 function showSound() { soundKey.textContent = sound.on ? "Sound on" : "Sound off"; soundKey.setAttribute("aria-pressed", sound.on); }

@@ -5,10 +5,12 @@
    type   "project", "video", "post" or "other" (used by the filter buttons)
    size   "small" or "wide"
    title  name shown on the tile
-   image  your picture, e.g. "images/flywheel.jpg" (put the file in the images folder). Leave "" for a plain blue tile
+   image  your picture, e.g. "images/flywheel.jpg" (put the file in the images folder). Leave "" for a plain tile
    alt    a few words saying what the picture shows
 
    Optional:
+   color  "blue" for a blue tile (best on just one)
+   note   small line under the title
    date   "2026-12-22"
    video  a YouTube link; it plays inside the opened tile
    link   a web address; the tile goes straight there instead of opening
@@ -17,7 +19,7 @@
    NEW BLOG POST: copy a block, set type: "post", add a date, write the body.
    ============================================================ */
 const TILES = [
-  { id: "about", type: "other", size: "small", title: "About me", image: "", alt: "",
+  { id: "about", type: "other", size: "small", color: "blue", title: "About me", image: "", alt: "",
     body: [
       "I'm Ben, an engineering science student in Bergen County, New Jersey.",
       "I repair retro game hardware, design parts in CAD and 3D print them. This is where I keep the things I make."
