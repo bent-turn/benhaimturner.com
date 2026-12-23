@@ -84,7 +84,7 @@ TILES.forEach((t, i) => {
   if (t.link) tile.href = t.link; else { tile.type = "button"; tile.setAttribute("aria-haspopup", "dialog"); }
   tile.dataset.type = t.type;
   const cap = el("span", { className: "cap" });
-  if (t.image) cap.append(el("img", { src: t.image, alt: "", draggable: false }));
+  if (t.image) cap.append(el("img", { src: t.image, alt: "", draggable: false, decoding: "sync" }));
   const label = el("span", { className: "label" });
   label.append(el("b", { textContent: t.title + (t.link ? " ↗" : "") }));
   if (t.note) label.append(el("i", { textContent: t.note }));
@@ -138,41 +138,81 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 let from = null, closing = false;
 const setHash = h => { try { history.replaceState(null, "", h || location.pathname + location.search); } catch {} };
 
-/* Picking a tile up. Only position, size and fade change, which phones can animate smoothly.
+/* Picking a tile up. One solid plate changes size and place; the picture rides on it and
+   nothing is ever see-through. Everything is set together, once per frame, so no part can lag.
    p = 0 lying in the grid, p = 1 held in front of you. */
-const mover = $("#mover"), sheet = $("#sheet"), veil = $("#veil");
-const clamp = x => Math.min(1, Math.max(0, x));
-const MOVE = 90;                                                     // ms: the tink from strike to silence
-const dart = t => 1 - (1 - t) ** 4;                                  // full speed at once, then stops
-let ghost = null, running = [], pathP = null, start = 0;
+const mover = $("#mover"), plate = $("#plate"), sheet = $("#sheet"), veil = $("#veil"), artBox = $("#panel-art");
+const MOVE = 190;                                                    // ms
+const weigh = t => 1 - (1 - t ** 1.3) ** 3.6;                        // a heavy thing: a moment to get going, then fast, then a short settle
+const clamp = x => Math.min(1, Math.max(0, x)), mix = (a, b, p) => a + (b - a) * p;
+let ghost = null, frame = 0, held = 0, plan = null;
 
-function carry(up) {
-  const ms = still.matches ? 1 : MOVE;
-  let first = up ? 0 : 1;
-  if (!up && pathP) first = clamp(pathP(clamp((performance.now() - start) / MOVE)));       // closed while still rising
-  running.forEach(a => a.cancel());
-  const a = from.querySelector(".cap").getBoundingClientRect(), b = mover.getBoundingClientRect();
-  const art = $("#panel-art").getBoundingClientRect(), hold = art.height ? art : b;           // photo stays lined up with photo
-  const pic = from.querySelector(".cap > img")?.getBoundingClientRect() || a;
-  const ax = a.x + a.width / 2, ay = pic.y + pic.height / 2, bx = b.x + b.width / 2, by = hold.y + hold.height / 2;
-  mover.style.transformOrigin = `50% ${by - b.y}px`;
-  if (!ghost) { ghost = from.querySelector(".cap").cloneNode(true); ghost.classList.add("ghost"); panel.insertBefore(ghost, mover); }
-  Object.assign(ghost.style, { left: a.x + "px", top: a.y + "px", right: "auto", bottom: "auto", width: a.width + "px", height: a.height + "px", transformOrigin: `50% ${ay - a.y}px` });
-  const g = [], m = [], v = [], words = [], N = 14;
-  pathP = up ? dart : null;
-  for (let i = 0; i <= N; i++) {
-    const t = i / N, p = i === N ? (up ? 1 : 0) : up ? dart(t) : first * (1 - dart(t)), q = clamp(p);
-    const w = a.width + (b.width - a.width) * p;
-    const x = ax + (bx - ax) * p, y = ay + (by - ay) * p;
-    g.push({ transform: `translate(${x - ax}px, ${y - ay}px) scale(${w / a.width})`, opacity: 1 - clamp((q - .45) / .35) });
-    m.push({ transform: `translate(${x - bx}px, ${y - by}px) scale(${w / b.width})`, opacity: clamp((q - .12) / .4) });
-    v.push({ opacity: q });
-    words.push({ opacity: clamp((q - .6) / .4) });                                           // words arrive last
+function measure() {
+  const cap = from.querySelector(".cap"), pic = cap.querySelector("img"), box = cap.getBoundingClientRect();
+  const turn = new DOMMatrix(getComputedStyle(from).transform), size = new DOMMatrix(getComputedStyle(cap).transform).a;
+  const w = cap.offsetWidth * size, h = cap.offsetHeight * size;
+  const a = { w, h, x: box.x + box.width / 2 - w / 2, y: box.y + box.height / 2 - h / 2 };
+  const art = pic && artBox.querySelector("img");
+  const b = { x: innerWidth / 2 - sheet.offsetWidth / 2, y: panel.clientHeight / 2 - sheet.offsetHeight / 2, w: sheet.offsetWidth, h: sheet.offsetHeight };
+  plan = { a, b, art, angle: Math.atan2(turn.b, turn.a) * 57.2958, blue: from.classList.contains("blue") };
+  if (art) {
+    const ph = pic.offsetHeight * size, ah = artBox.offsetHeight, nw = art.naturalWidth || 4, nh = art.naturalHeight || 3;
+    Object.assign(plan, { ph, ah, top: -$("#panel-scroll").scrollTop,
+      zoom: Math.max(w / nw, ph / nh) / (Math.max(b.w / nw, ah / nh) * w / b.w) });
   }
-  const how = { duration: ms, easing: "linear", fill: "both" };
-  running = [ghost.animate(g, how), mover.animate(m, how), veil.animate(v, how), $("#panel-text").animate(words, how), $("#close").animate(words, how)];
-  start = performance.now();
-  return running[1].finished;
+}
+function pose(p) {
+  held = p;
+  const { a, b, art, angle, blue } = plan;
+  const x = mix(a.x, b.x, p), y = mix(a.y, b.y, p), w = mix(a.w, b.w, p), h = mix(a.h, b.h, p), s = w / b.w;
+  let sy = y;
+  if (art) {                                                         // keep the middle of the picture on the middle of the picture
+    const half = mix(plan.ph, plan.ah, p) / 2, mid = mix(a.y + plan.ph / 2, b.y + plan.top + plan.ah / 2, p);
+    sy = mid - (plan.top + plan.ah / 2) * s;
+    const trim = Math.max(0, plan.ah / 2 - half / s);
+    artBox.style.clipPath = `inset(${trim}px 0px)`;
+    art.style.transform = `scale(${mix(plan.zoom, 1, p)})`;
+  }
+  const round = mix(8, 10, p);
+  mover.style.transformOrigin = `${x + w / 2}px ${y + h / 2}px`;
+  mover.style.transform = `rotate(${angle * (1 - p)}deg)`;
+  plate.style.cssText = `display:block;left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:${round}px;` +
+    `box-shadow:${blue ? "" : "inset 0 0 0 1px var(--rule),"} 0 ${mix(12, 40, p)}px ${mix(28, 70, p)}px ${mix(-18, -34, p)}px rgb(24 32 58 / ${mix(.34, .5, p)})`;
+  sheet.style.transform = `translate(${x - b.x}px, ${sy - b.y}px) scale(${s})`;
+  const cutTop = (y - sy) / s, cutEnd = b.h - (y + h - sy) / s;
+  sheet.style.clipPath = `inset(${Math.max(0, cutTop)}px 0px ${Math.max(0, cutEnd)}px round ${round / s}px)`;
+  ghost.style.transform = `translate(${x}px, ${art ? y + mix(0, h - a.h * w / a.w, p) : y + (h - a.h * w / a.w) / 2}px) scale(${w / a.w})`;
+  ghost.style.opacity = 1 - clamp(p / .35);
+  $("#panel-text").style.opacity = $("#close").style.opacity = clamp((p - .6) / .4);
+  veil.style.opacity = p;
+}
+function atRest() {                                                  // hand over to the plain, scrollable card
+  for (const x of [mover, plate, sheet, artBox, $("#panel-text"), $("#close"), veil]) x.style.cssText = "";
+  if (plan?.art) plan.art.style.transform = "";
+  sheet.classList.remove("moving"); ghost?.remove(); ghost = null; plan = null;
+}
+function carry(up, done) {
+  cancelAnimationFrame(frame);
+  mover.style.transform = "";
+  if (!plan) {                                                       // starting from rest
+    measure();
+    ghost = from.querySelector(".label").cloneNode(true);
+    const wrap = el("div", { className: "ghost" + (plan.blue ? " blue" : "") });
+    const inner = from.querySelector(".cap").cloneNode(false);
+    inner.append(ghost); wrap.append(inner); ghost = wrap;
+    if (plan.art) ghost.classList.add("pictured");
+    const k = plan.a.w / from.offsetWidth;                           // the tile may be swollen by hover
+    ghost.style.width = from.offsetWidth + "px"; ghost.style.height = from.offsetHeight + "px";
+    plan.k = k; ghost.firstChild.style.cssText = `transform:scale(${k});transform-origin:0 0`;
+    mover.append(ghost); sheet.classList.add("moving"); plate.className = plan.blue ? "blue" : "";
+  }
+  const first = held, last = up ? 1 : 0, begin = performance.now(), ms = still.matches ? 1 : MOVE;
+  pose(first);
+  const step = now => {
+    const t = clamp((now - begin) / ms);
+    if (t < 1) { pose(mix(first, last, weigh(t))); frame = requestAnimationFrame(step); } else { pose(last); done(); }
+  };
+  frame = requestAnimationFrame(step);
 }
 function youtube(url) {
   const m = String(url).match(/(?:youtu\.be\/|v=|shorts\/|embed\/|live\/)([\w-]{11})/);
@@ -183,7 +223,7 @@ function openTile(t, tile) {
   const art = $("#panel-art"), text = $("#panel-text"), film = t.video && youtube(t.video);
   art.replaceChildren(); text.replaceChildren();
   if (film) art.append(el("iframe", { src: film, title: t.title, allowFullscreen: true, referrerPolicy: "strict-origin-when-cross-origin" }));
-  else if (t.image) art.append(el("img", { src: t.image, alt: t.alt || "" }));
+  else if (t.image) art.append(el("img", { src: t.image, alt: t.alt || "", decoding: "sync" }));
   text.append(el("h2", { id: "panel-title", textContent: t.title }));
   if (t.date) {
     const p = el("p");
@@ -193,19 +233,21 @@ function openTile(t, tile) {
   (t.body || []).forEach(b => text.append(typeof b === "string" ? el("p", { textContent: b }) : el("img", { src: b.image, alt: b.alt || "", loading: "lazy" })));
   from = tile;
   panel.showModal(); $("#panel-scroll").scrollTop = 0;
-  sheet.style.transform = ""; sheet.classList.toggle("blue", t.color === "blue");
+  sheet.classList.toggle("blue", t.color === "blue");
   setHash("#" + t.id);
-  carry(true).then(() => { if (!closing) { running.forEach(a => a.cancel()); running = []; pathP = null; ghost?.remove(); ghost = null; } }, () => {});
+  held = 0;
+  carry(true, atRest);
   tile.classList.add("held");
 }
-async function closeTile() {
+function closeTile() {
   if (!panel.open || closing) return;
-  closing = true; sound.land([...grid.children].indexOf(from)); sheet.style.transform = "";
-  try { await carry(false); } catch {}
-  from.classList.remove("held");
-  panel.close(); $("#panel-art").replaceChildren();  // also stops a playing video
-  running.forEach(a => a.cancel()); running = []; pathP = null; ghost?.remove(); ghost = null;
-  setHash(""); closing = false;
+  closing = true; sound.land([...grid.children].indexOf(from));
+  if (!plan) held = 1;
+  carry(false, () => {
+    from.classList.remove("held");                   // the real tile is back before the moving one goes, in the same frame
+    panel.close(); atRest(); artBox.replaceChildren();
+    setHash(""); closing = false;
+  });
 }
 $("#close").addEventListener("click", closeTile);
 panel.addEventListener("cancel", e => { e.preventDefault(); closeTile(); });
@@ -213,7 +255,7 @@ panel.addEventListener("click", e => { if (e.target === panel || e.target === ve
 /* The held tile tips a little toward the mouse. */
 panel.addEventListener("pointermove", e => {
   if (e.pointerType !== "mouse" || still.matches || closing || $("#panel-art iframe")) return;
-  sheet.style.transform = `rotateX(${(.5 - e.clientY / innerHeight) * 3}deg) rotateY(${(e.clientX / innerWidth - .5) * 3}deg)`;
+  if (!plan) mover.style.transform = `rotateX(${(.5 - e.clientY / innerHeight) * 3}deg) rotateY(${(e.clientX / innerWidth - .5) * 3}deg)`;
 
 });
 /* The page behind stays put while a tile is up. */
