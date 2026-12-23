@@ -45,7 +45,7 @@ const sound = (() => {
      Every strike lands slightly differently, so repeats never sound copied. */
   function strike(pitch, level, ring = 1, at = 0) {
     const t = ctx.currentTime + at, f = pitch * (0.975 + Math.random() * 0.05), hit = level * (0.8 + Math.random() * 0.4);
-    for (const [ratio, loud, decay] of [[1, 1, .11], [1.73, .5, .075], [2.41, .3, .05], [3.27, .13, .03]]) {
+    for (const [ratio, loud, decay] of [[1, 1, .045], [1.73, .5, .032], [2.41, .3, .022], [3.27, .13, .014]]) {
       const o = ctx.createOscillator(), g = ctx.createGain(), d = decay * ring;
       o.frequency.value = f * ratio * (0.994 + Math.random() * 0.012);
       g.gain.setValueAtTime(0, t);
@@ -71,8 +71,7 @@ const sound = (() => {
       strike(PITCH[i % PITCH.length] * 1.12, 0.02 / Math.sqrt(busy), .7);
     },
     press(i = 0) { return play(() => strike(PITCH[i % PITCH.length], 0.06)); },
-    open(i)  { play(() => strike(PITCH[i % PITCH.length] * 1.34, 0.022, 1.7, 0.09)); },          // free of the wall, it rings a little longer
-    land(i)  { play(() => { strike(PITCH[i % PITCH.length] * .8, 0.06, .8); strike(PITCH[i % PITCH.length] * .93, 0.026, .6, 0.055); }); }   // set down: clink, then settle
+    land(i)  { play(() => strike(PITCH[i % PITCH.length] * .88, 0.06)); }                          // set back down
   };
 })();
 
@@ -104,7 +103,7 @@ for (const type of ["pointerdown", "pointerup", "touchend", "click", "keydown"])
   document.addEventListener(type, e => { if (type !== "pointerdown" || e.pointerType !== "touch") sound.wake(); }, true);
 
 let pressed = null, sounded = false, downAt = 0, timer = 0;
-function goDown(k) { k.classList.add("down"); downAt = performance.now(); sounded = sound.press([...grid.children].indexOf(k) + 1); }
+function goDown(k) { k.classList.add("down"); downAt = performance.now(); sounded = k.id === "close" || sound.press([...grid.children].indexOf(k) + 1); }   // Close stays quiet: the tile landing is its sound
 function goUp(k) {                                  // stay down long enough to be seen
   setTimeout(() => k.classList.remove("down"), Math.max(0, 110 - (performance.now() - downAt)));
 }
@@ -198,7 +197,7 @@ function openTile(t, tile) {
   from = tile;
   panel.showModal(); $("#panel-scroll").scrollTop = 0;
   sheet.style.transform = ""; sheet.classList.toggle("blue", t.color === "blue");
-  sound.open(TILES.indexOf(t)); setHash("#" + t.id);
+  setHash("#" + t.id);
   carry(true).then(() => { if (!closing) { running.forEach(a => a.cancel()); running = []; pathP = null; ghost?.remove(); ghost = null; } }, () => {});
   tile.classList.add("held");
 }
