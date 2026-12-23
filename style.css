@@ -8,7 +8,7 @@
   --quiet: #656c7e;
   --blue: #1438e0;
   --gap: 18px;
-  --spring: cubic-bezier(.3, 1.75, .5, 1);     /* a little past, then settles */
+  --dart: .09s cubic-bezier(.1, .9, .2, 1);    /* full speed at once, over within one tink */
   --rest: 0 1px 1px rgb(24 32 58 / .04), 0 12px 28px -18px rgb(24 32 58 / .34);
   --near: 0 1px 1px rgb(24 32 58 / .05), 0 20px 38px -20px rgb(24 32 58 / .44);
 }
@@ -47,7 +47,7 @@ nav .key[aria-pressed="true"] { color: var(--ink); text-decoration: underline 2p
 .cap {
   position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border-radius: 8px;
   background: var(--tile); box-shadow: inset 0 0 0 1px var(--rule), var(--rest);
-  transition: transform .32s var(--spring), box-shadow .3s;
+  transition: transform var(--dart), box-shadow var(--dart);
 }
 .label { display: grid; gap: 4px; padding: 16px; line-height: 1.15; font-size: clamp(22px, 2.5vw, 31px); text-wrap: balance; }
 .label b { font-weight: 400; }
@@ -61,7 +61,7 @@ nav .key[aria-pressed="true"] { color: var(--ink); text-decoration: underline 2p
   .tile:hover .cap { transform: scale(1.022); box-shadow: inset 0 0 0 1px var(--rule), var(--near); }
   .blue:hover .cap { box-shadow: var(--near); }
 }
-.tile.down .cap, .tile.down:hover .cap { transform: scale(.988); transition-duration: .07s; transition-timing-function: ease-out; }
+.tile.down .cap, .tile.down:hover .cap { transform: scale(.988); transition-duration: .04s; }
 .tile.held { background: #eff0ed; animation-play-state: paused; }     /* the empty spot */
 .tile.held .cap { visibility: hidden; }
 
@@ -74,7 +74,7 @@ nav .key[aria-pressed="true"] { color: var(--ink); text-decoration: underline 2p
 #panel::backdrop { background: none; }
 #veil { position: absolute; inset: 0; background: rgb(247 247 245 / .84); }
 #mover { position: relative; width: min(860px, calc(100vw - 32px)); will-change: transform, opacity; transform-style: preserve-3d; }
-#sheet { position: relative; overflow: hidden; border-radius: 10px; background: var(--tile); transition: transform .3s ease-out; box-shadow: 0 0 0 1px var(--rule), 0 40px 70px -34px rgb(24 32 58 / .5); }
+#sheet { position: relative; overflow: hidden; border-radius: 10px; background: var(--tile); transition: transform .1s ease-out; box-shadow: 0 0 0 1px var(--rule), 0 40px 70px -34px rgb(24 32 58 / .5); }
 #sheet.blue { box-shadow: 0 40px 70px -34px rgb(24 32 58 / .6); }
 .ghost { margin: 0; pointer-events: none; will-change: transform, opacity; transform: none; transition: none; animation: none; }
 #panel-scroll { max-height: min(760px, calc(100vh - 48px)); max-height: min(760px, calc(100dvh - 48px)); overflow-y: auto; overscroll-behavior: contain; }

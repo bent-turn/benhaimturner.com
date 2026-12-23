@@ -102,26 +102,24 @@ TILES.forEach((t, i) => {
 for (const type of ["pointerdown", "pointerup", "touchend", "click", "keydown"])
   document.addEventListener(type, e => { if (type !== "pointerdown" || e.pointerType !== "touch") sound.wake(); }, true);
 
-let pressed = null, sounded = false, downAt = 0, timer = 0;
-function goDown(k) { k.classList.add("down"); downAt = performance.now(); sounded = k.id === "close" || sound.press([...grid.children].indexOf(k) + 1); }   // Close stays quiet: the tile landing is its sound
-function goUp(k) {                                  // stay down long enough to be seen
-  setTimeout(() => k.classList.remove("down"), Math.max(0, 110 - (performance.now() - downAt)));
-}
+let pressed = null, downAt = 0, timer = 0;
+function goDown(k) { k.classList.add("down"); downAt = performance.now(); }
+function goUp(k) { setTimeout(() => k.classList.remove("down"), Math.max(0, 50 - (performance.now() - downAt))); }
 document.addEventListener("pointerdown", e => {
   const k = e.target.closest(".tile, .key");
   if (!k || e.button) return;
-  pressed = k; sounded = false; clearTimeout(timer);
-  if (e.pointerType === "touch") timer = setTimeout(() => goDown(k), 60); else goDown(k);
+  pressed = k; clearTimeout(timer);
+  if (e.pointerType === "touch") timer = setTimeout(goDown, 60, k); else goDown(k);
 });
 for (const type of ["pointerup", "pointercancel"]) document.addEventListener(type, () => {
   clearTimeout(timer);
   if (pressed) goUp(pressed);
+  pressed = null;
 });
-document.addEventListener("click", e => {
+document.addEventListener("click", e => {           // the tink and the movement start together, here
   const k = e.target.closest(".tile, .key");
   if (!k) return;
-  if (pressed !== k || !sounded) { goDown(k); goUp(k); }   // a quick tap, or the keyboard
-  pressed = null;
+  if (k.id !== "close") sound.press([...grid.children].indexOf(k) + 1);
   if (sound.on) buzz();
 }, true);
 document.addEventListener("contextmenu", e => { if (touch.matches && e.target.closest("button.tile")) e.preventDefault(); });
@@ -144,14 +142,14 @@ const setHash = h => { try { history.replaceState(null, "", h || location.pathna
    p = 0 lying in the grid, p = 1 held in front of you. */
 const mover = $("#mover"), sheet = $("#sheet"), veil = $("#veil");
 const clamp = x => Math.min(1, Math.max(0, x));
-const spring = t => (1 - Math.exp(-7 * t) * (1 + 7 * t)) / (1 - Math.exp(-7) * 8);          // rigid and weighty: no bounce
-const settle = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;                       // lowered back into place
+const MOVE = 90;                                                     // ms: the tink from strike to silence
+const dart = t => 1 - (1 - t) ** 4;                                  // full speed at once, then stops
 let ghost = null, running = [], pathP = null, start = 0;
 
 function carry(up) {
-  const ms = still.matches ? 1 : up ? 620 : 420;
+  const ms = still.matches ? 1 : MOVE;
   let first = up ? 0 : 1;
-  if (!up && pathP) first = clamp(pathP(clamp((performance.now() - start) / 620)));       // closed while still rising
+  if (!up && pathP) first = clamp(pathP(clamp((performance.now() - start) / MOVE)));       // closed while still rising
   running.forEach(a => a.cancel());
   const a = from.querySelector(".cap").getBoundingClientRect(), b = mover.getBoundingClientRect();
   const art = $("#panel-art").getBoundingClientRect(), hold = art.height ? art : b;           // photo stays lined up with photo
@@ -160,15 +158,14 @@ function carry(up) {
   mover.style.transformOrigin = `50% ${by - b.y}px`;
   if (!ghost) { ghost = from.querySelector(".cap").cloneNode(true); ghost.classList.add("ghost"); panel.insertBefore(ghost, mover); }
   Object.assign(ghost.style, { left: a.x + "px", top: a.y + "px", right: "auto", bottom: "auto", width: a.width + "px", height: a.height + "px", transformOrigin: `50% ${ay - a.y}px` });
-  const lean = Math.max(-1, Math.min(1, (bx - ax) / 300)) * 1.4 || .7;
-  const g = [], m = [], v = [], words = [], N = 36;
-  pathP = up ? spring : null;
+  const g = [], m = [], v = [], words = [], N = 14;
+  pathP = up ? dart : null;
   for (let i = 0; i <= N; i++) {
-    const t = i / N, p = i === N ? (up ? 1 : 0) : up ? spring(t) : first * (1 - settle(t)), q = clamp(p);
-    const w = a.width + (b.width - a.width) * p, arc = Math.sin(Math.PI * q);
-    const x = ax + (bx - ax) * p, y = ay + (by - ay) * p - 14 * arc, turn = `rotate(${(lean * arc).toFixed(3)}deg)`;
-    g.push({ transform: `translate(${x - ax}px, ${y - ay}px) ${turn} scale(${w / a.width})`, opacity: 1 - clamp((q - .45) / .35) });
-    m.push({ transform: `translate(${x - bx}px, ${y - by}px) ${turn} scale(${w / b.width})`, opacity: clamp((q - .12) / .4) });
+    const t = i / N, p = i === N ? (up ? 1 : 0) : up ? dart(t) : first * (1 - dart(t)), q = clamp(p);
+    const w = a.width + (b.width - a.width) * p;
+    const x = ax + (bx - ax) * p, y = ay + (by - ay) * p;
+    g.push({ transform: `translate(${x - ax}px, ${y - ay}px) scale(${w / a.width})`, opacity: 1 - clamp((q - .45) / .35) });
+    m.push({ transform: `translate(${x - bx}px, ${y - by}px) scale(${w / b.width})`, opacity: clamp((q - .12) / .4) });
     v.push({ opacity: q });
     words.push({ opacity: clamp((q - .6) / .4) });                                           // words arrive last
   }
@@ -203,12 +200,11 @@ function openTile(t, tile) {
 }
 async function closeTile() {
   if (!panel.open || closing) return;
-  closing = true; sheet.style.transform = "";
+  closing = true; sound.land([...grid.children].indexOf(from)); sheet.style.transform = "";
   try { await carry(false); } catch {}
   from.classList.remove("held");
   panel.close(); $("#panel-art").replaceChildren();  // also stops a playing video
   running.forEach(a => a.cancel()); running = []; pathP = null; ghost?.remove(); ghost = null;
-  const landed = from; sound.land([...grid.children].indexOf(landed)); landed.classList.add("down"); setTimeout(() => landed.classList.remove("down"), 90);
   setHash(""); closing = false;
 }
 $("#close").addEventListener("click", closeTile);
