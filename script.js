@@ -1,4 +1,12 @@
 {
+/* ============================================================
+   HOW TILES MOVE. Try values live at benhaimturner.com/#tune, then put them here.
+   time    how long the whole move takes, in milliseconds
+   kick    1 to 10: how hard it accelerates at the very start (speed always begins at zero)
+   settle  1 to 10: how much of the move is spent slowing into place
+   ============================================================ */
+const FEEL = { time: 240, kick: 7, settle: 5 };
+
 const $ = s => document.querySelector(s);
 
 /* ---------- Sound: made in the browser, no audio files ----------
@@ -71,7 +79,7 @@ const sound = (() => {
       strike(PITCH[i % PITCH.length] * 1.12, 0.02 / Math.sqrt(busy), .7);
     },
     press(i = 0) { return play(() => strike(PITCH[i % PITCH.length], 0.06)); },
-    land(i)  { last = performance.now() + 200; play(() => strike(PITCH[i % PITCH.length] * .88, 0.06)); }                          // set back down
+    land(i)  { last = performance.now() + feel.time + 150; play(() => strike(PITCH[i % PITCH.length] * .88, 0.06)); }                          // set back down
   };
 })();
 
@@ -142,8 +150,18 @@ const setHash = h => { try { history.replaceState(null, "", h || location.pathna
    nothing is ever see-through. Everything is set together, once per frame, so no part can lag.
    p = 0 lying in the grid, p = 1 held in front of you. */
 const mover = $("#mover"), plate = $("#plate"), sheet = $("#sheet"), veil = $("#veil"), artBox = $("#panel-art");
-const MOVE = 190;                                                    // ms
-const weigh = t => 1 - (1 - t ** 1.3) ** 3.6;                        // a heavy thing: a moment to get going, then fast, then a short settle
+/* Speed over time is  t^a * (1 - t)^b : zero at both ends, peaking early. Adding it up gives the position. */
+const feel = { ...FEEL };
+try { Object.assign(feel, JSON.parse(localStorage.getItem("feel") || "{}")); } catch {}
+let path = [];
+const speed = t => t ** (1.5 - feel.kick * .1) * (1 - t) ** (1 + feel.settle * .8);
+function shape() {
+  const N = 240; let sum = 0; path = [0];
+  for (let i = 0; i < N; i++) { for (let k = .5; k < 4; k++) sum += speed((i + k / 4) / N); path.push(sum); }
+  path = path.map(v => v / sum);
+}
+const weigh = t => { const x = t * (path.length - 1), i = Math.floor(x); return i >= path.length - 1 ? 1 : path[i] + (path[i + 1] - path[i]) * (x - i); };
+shape();
 const clamp = x => Math.min(1, Math.max(0, x)), mix = (a, b, p) => a + (b - a) * p;
 let ghost = null, frame = 0, held = 0, plan = null;
 
@@ -206,7 +224,7 @@ function carry(up, done) {
     plan.k = k; ghost.firstChild.style.cssText = `transform:scale(${k});transform-origin:0 0`;
     mover.append(ghost); sheet.classList.add("moving"); plate.className = plan.blue ? "blue" : "";
   }
-  const first = held, last = up ? 1 : 0, begin = performance.now(), ms = still.matches ? 1 : MOVE;
+  const first = held, last = up ? 1 : 0, begin = performance.now(), ms = still.matches ? 1 : feel.time * (feel.slow || 1);
   pose(first);
   const step = now => {
     const t = clamp((now - begin) / ms);
@@ -281,6 +299,10 @@ showSound();
 
 /* A link such as benhaimturner.com/#flywheel opens that tile. */
 function fromHash() {
+  if (location.hash === "#tune" && !window.tuner) {
+    window.tuner = { FEEL, feel, shape, weigh, speed, open: () => $("#tile-ball-drop").click(), close: closeTile, isOpen: () => panel.open };
+    document.body.append(el("script", { src: "tune.js?v=11" }));
+  }
   const t = TILES.find(t => "#" + t.id === location.hash);
   if (t && !t.link) openTile(t, $("#tile-" + t.id));
 }
