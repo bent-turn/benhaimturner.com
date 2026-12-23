@@ -1,11 +1,11 @@
 /* ============================================================
    EVERYTHING ON THE SITE LIVES IN THIS LIST. One { } block = one tile.
 
-   id     short name for links, e.g. benhaimturner.com/#flywheel
+   id     short name for links, e.g. benhaimturner.com/#project-1
    type   "project", "video", "post" or "other" (used by the filter buttons)
    size   "small" or "wide"
    title  name shown on the tile
-   image  your picture, e.g. "images/flywheel.jpg" (put the file in the images folder). Leave "" for a plain tile
+   image  your picture, e.g. "images/photo.jpg" (put the file in the images folder). Leave "" for a plain tile
    alt    a few words saying what the picture shows
 
    Optional:
@@ -20,37 +20,30 @@
    ============================================================ */
 const TILES = [
   { id: "about", type: "other", size: "small", color: "blue", title: "About me", image: "", alt: "",
-    body: [
-      "I'm Ben, an engineering science student in Bergen County, New Jersey.",
-      "I repair retro game hardware, design parts in CAD and 3D print them. This is where I keep the things I make."
-    ] },
+    body: ["Placeholder text."] },
 
-  { id: "ball-drop", type: "project", size: "wide", title: "Ball drop rig",
-    image: "images/dropper.jpeg", alt: "A black 3D printed arm clamped to a metal rod, holding a steel ball under an electromagnet",
-    body: ["A 3D printed arm that clamps to a lab rod and holds a steel ball with an electromagnet. Cut the current and the ball drops, with no hand in the way."] },
+  { id: "project-1", type: "project", size: "wide", title: "Project 1", image: "images/dropper.jpeg", alt: "Placeholder description",
+    body: ["Placeholder text."] },
 
   /* When the Spec3D site is live, add   link: "https://its-address"   and this tile goes straight there. */
-  { id: "spec3d", type: "project", size: "wide", title: "Spec3D", note: "Opening soon", image: "", alt: "",
-    body: [
-      "Spec3D is my custom 3D printing shop: miniatures, stage props, statuary and one-off parts, designed and made in Bergen County.",
-      "The site is on its way. This tile will take you there when it opens."
-    ] },
+  { id: "spec3d", type: "project", size: "wide", title: "Spec3D", image: "", alt: "",
+    body: ["Placeholder text."] },
 
-  { id: "video", type: "video", size: "wide", title: "Videos", note: "First one soon", image: "", alt: "",
-    body: ["Build logs and repairs will go here. The first video is on its way."] },
+  { id: "video", type: "video", size: "wide", title: "Videos", image: "", alt: "",
+    body: ["Placeholder text."] },
 
-  { id: "repair", type: "project", size: "small", title: "Board repair", image: "", alt: "",
-    body: ["I bring retro game hardware back to life at board level: microsoldering, chip replacement and modern upgrades."] },
+  { id: "project-2", type: "project", size: "small", title: "Project 2", image: "", alt: "",
+    body: ["Placeholder text."] },
 
-  { id: "flywheel", type: "project", size: "wide", title: "Regenerative braking flywheel", image: "", alt: "",
-    body: ["A flywheel that slows itself down by generating electricity. I'm building it to measure magnetic field strength, braking torque, and the current and voltage it induces."] },
+  { id: "project-3", type: "project", size: "wide", title: "Project 3", image: "", alt: "",
+    body: ["Placeholder text."] },
 
-  { id: "pixel-art", type: "project", size: "small", title: "Pixel art", image: "", alt: "",
-    body: ["I like working one pixel at a time, including art for Game Boy Advance shells."] },
+  { id: "project-4", type: "project", size: "small", title: "Project 4", image: "", alt: "",
+    body: ["Placeholder text."] },
 
-  { id: "writing", type: "post", size: "wide", title: "Writing", note: "First post soon", image: "", alt: "",
-    body: ["Notes on what I'm building and what I'm into. The first post is on its way."] },
+  { id: "writing", type: "post", size: "wide", title: "Writing", image: "", alt: "",
+    body: ["Placeholder text."] },
 
-  { id: "sawfish", type: "other", size: "small", title: "Sawfish", image: "", alt: "",
-    body: ["The happy sawfish has been here since the first version of this site. He stays."] }
+  { id: "other-1", type: "other", size: "small", title: "Title", image: "", alt: "",
+    body: ["Placeholder text."] }
 ];

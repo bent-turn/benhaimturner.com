@@ -348,8 +348,8 @@ showSound();
 function fromHash() {
   if (location.hash === "#tune" && !window.tuner) {
     window.tuner = { FEEL, feel, shape, weigh, speed, dress, tink: soft => { sound.wake(); soft ? sound.hover(0) : sound.press(1); },
-      open: () => $("#tile-ball-drop").click(), close: closeTile, isOpen: () => panel.open };
-    document.body.append(el("script", { src: "tune.js?v=13" }));
+      open: () => $("#tile-project-1").click(), close: closeTile, isOpen: () => panel.open };
+    document.body.append(el("script", { src: "tune.js?v=14" }));
   }
   const t = TILES.find(t => "#" + t.id === location.hash);
   if (t && !t.link) openTile(t, $("#tile-" + t.id));
