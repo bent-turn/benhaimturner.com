@@ -17,7 +17,8 @@ const sound = (() => {
     if (!AC) return;
     if (!ctx) {
       ctx = new AC();
-      out = ctx.createGain(); out.gain.value = VOLUME * (phone ? 1.7 : 1); out.connect(ctx.destination);
+      out = ctx.createGain(); out.gain.value = VOLUME * (phone ? 1.6 : 1); 
+      const soft = ctx.createBiquadFilter(); soft.type = "lowpass"; soft.frequency.value = 7500; out.connect(soft).connect(ctx.destination);
       hiss = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.05), ctx.sampleRate);
       const d = hiss.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -39,39 +40,39 @@ const sound = (() => {
     ctx.addEventListener("statechange", go);
     return false;
   }
-  function tone(f, at, dur, type, vol, to) {        // the flashcard voice
-    const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t);
-    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(out); o.start(t); o.stop(t + dur + 0.05);
+  /* One fingernail tap on a glazed tile. A small stiff plate rings at a few unrelated
+     pitches at once, the high ones dying first, all gone in a fraction of a second.
+     Every strike lands slightly differently, so repeats never sound copied. */
+  function strike(pitch, level, ring = 1, at = 0) {
+    const t = ctx.currentTime + at, f = pitch * (0.975 + Math.random() * 0.05), hit = level * (0.8 + Math.random() * 0.4);
+    for (const [ratio, loud, decay] of [[1, 1, .11], [1.73, .5, .075], [2.41, .3, .05], [3.27, .13, .03]]) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), d = decay * ring;
+      o.frequency.value = f * ratio * (0.994 + Math.random() * 0.012);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(hit * loud * (0.7 + Math.random() * 0.6), t + 0.0015);
+      g.gain.setTargetAtTime(0, t + 0.0015, d / 3);
+      o.connect(g).connect(out); o.start(t); o.stop(t + d * 2.5);
+    }
+    const s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain();   // the touch itself
+    s.buffer = hiss; b.type = "bandpass"; b.frequency.value = pitch * 1.6; b.Q.value = .8;
+    g.gain.setValueAtTime(hit * .5, t); g.gain.setTargetAtTime(0, t, 0.0025);
+    s.connect(b).connect(g).connect(out); s.start(t); s.stop(t + 0.03);
   }
-  function snap(freq, dur, vol) {                   // the plastic "click" on top
-    const t = ctx.currentTime, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain();
-    s.buffer = hiss; b.type = "bandpass"; b.frequency.value = freq; b.Q.value = 1.2;
-    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(b).connect(g).connect(out); s.start(t); s.stop(t + dur);
-  }
-  const NOTES = [523, 587, 659, 784, 880];          // each tile ticks at its own pitch
-  let last = 0;
+  const PITCH = [2150, 2420, 1930, 2290, 2560, 2040, 2680, 2180, 2480];   // no two tiles are fired alike
+  let last = 0, busy = 0;
   return {
     get on() { return on; },
     toggle() { on = !on; wake(); try { localStorage.setItem("sound", on ? "on" : "off"); } catch {} this.press(); },
     wake,
-    hover(i) {
+    hover(i) {                                      // brushing across many tiles gets quieter, not louder
       const now = performance.now();
-      if (!on || !ctx || ctx.state !== "running" || now - last < 45) return;
-      last = now;
-      const f = NOTES[i % NOTES.length];
-      tone(f, 0, 0.06, "triangle", 0.07, f * 0.7); snap(3200, 0.014, 0.05);
+      if (!on || !ctx || ctx.state !== "running" || now - last < 70) return;
+      busy = busy * Math.exp((last - now) / 900) + 1; last = now;
+      strike(PITCH[i % PITCH.length] * 1.12, 0.02 / Math.sqrt(busy), .7);
     },
-    press()   { return play(() => { snap(1900, 0.03, 0.26); tone(320, 0, 0.09, "triangle", 0.26, 110); }); },
-    land()    { play(() => { snap(1300, 0.04, 0.2); tone(240, 0, 0.11, "triangle", 0.24, 90); }); },
-    release() { play(() => { snap(3400, 0.018, 0.12); tone(420, 0, 0.05, "triangle", 0.07, 620); }); },
-    open()    { play(() => { snap(3400, 0.018, 0.1); tone(523.25, 0.02, 0.14, "triangle", 0.13); tone(784, 0.1, 0.24, "triangle", 0.13); }); },
-    close()   { play(() => { tone(784, 0, 0.1, "triangle", 0.09); tone(523.25, 0.07, 0.18, "triangle", 0.1); }); }
+    press(i = 0) { return play(() => strike(PITCH[i % PITCH.length], 0.06)); },
+    open(i)  { play(() => strike(PITCH[i % PITCH.length] * 1.34, 0.022, 1.7, 0.09)); },          // free of the wall, it rings a little longer
+    land(i)  { play(() => { strike(PITCH[i % PITCH.length] * .8, 0.06, .8); strike(PITCH[i % PITCH.length] * .93, 0.026, .6, 0.055); }); }   // set down: clink, then settle
   };
 })();
 
@@ -88,6 +89,7 @@ TILES.forEach((t, i) => {
   const label = el("span", { className: "label" });
   label.append(el("b", { textContent: t.title + (t.link ? " ↗" : "") }));
   if (t.note) label.append(el("i", { textContent: t.note }));
+  cap.style.setProperty("--at", `${-(i * 337 % 900)}px ${-(i * 211 % 900)}px`);   // each tile cut from a different patch of glaze
   cap.append(label); tile.append(cap); grid.append(tile);
 
   tile.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") sound.hover(i); });
@@ -95,13 +97,12 @@ TILES.forEach((t, i) => {
   if (!t.link) tile.addEventListener("click", () => openTile(t, tile));
 });
 
-/* Every key goes down with a thunk and comes up with a click.
-   On touch the key waits a moment before going down, so scrolling doesn't press it. */
+/* A tap on a tile. On touch it waits a moment, so scrolling past doesn't count. */
 for (const type of ["pointerdown", "pointerup", "touchend", "click", "keydown"])
   document.addEventListener(type, e => { if (type !== "pointerdown" || e.pointerType !== "touch") sound.wake(); }, true);
 
 let pressed = null, sounded = false, downAt = 0, timer = 0;
-function goDown(k) { k.classList.add("down"); downAt = performance.now(); sounded = sound.press(); }
+function goDown(k) { k.classList.add("down"); downAt = performance.now(); sounded = sound.press([...grid.children].indexOf(k) + 1); }
 function goUp(k) {                                  // stay down long enough to be seen
   setTimeout(() => k.classList.remove("down"), Math.max(0, 110 - (performance.now() - downAt)));
 }
@@ -121,7 +122,6 @@ document.addEventListener("click", e => {
   if (pressed !== k || !sounded) { goDown(k); goUp(k); }   // a quick tap, or the keyboard
   pressed = null;
   if (sound.on) buzz();
-  if (k.matches(".key") && !["sound", "close"].includes(k.id)) sound.release();
 }, true);
 document.addEventListener("contextmenu", e => { if (touch.matches && e.target.closest("button.tile")) e.preventDefault(); });
 
@@ -131,19 +131,25 @@ const flip = el("label"), flipper = el("input", { type: "checkbox" });
 flipper.setAttribute("switch", ""); flip.style.display = "none"; flip.append(flipper); document.head.append(flip);
 function buzz() {
   if (!touch.matches) return;
-  if (navigator.vibrate) navigator.vibrate(10); else flip.click();
+  if (navigator.vibrate) navigator.vibrate(5); else flip.click();
 }
 
-/* Phones have no hover, so tiles lift and tick as they scroll past the middle of the screen. */
-let scrolled = false;
-addEventListener("scroll", () => scrolled = true, { passive: true, once: true });
-const middle = new IntersectionObserver(list => list.forEach(x => {
-  const lift = x.isIntersecting && touch.matches;
-  x.target.classList.toggle("near", lift);
-  if (lift && scrolled && !panel.open) sound.hover([...grid.children].indexOf(x.target));
-}), { rootMargin: "-45% 0px -54% 0px" });
-document.querySelectorAll(".tile").forEach(t => middle.observe(t));
-
+/* The light in the glaze: reflections slide as you scroll or move the mouse. */
+let mouse = .5, queued = false;
+function shine() {
+  queued = false;
+  const caps = [...document.querySelectorAll(".tile:not([hidden]) .cap")], spots = caps.map(c => c.getBoundingClientRect());
+  caps.forEach((c, i) => {
+    const s = spots[i];
+    if (s.bottom < -100 || s.top > innerHeight + 100) return;
+    const v = (s.left + s.width / 2) / innerWidth * -14 + (s.top / innerHeight - .4) * 34 + (mouse - .5) * 22;
+    c.style.setProperty("--light", v.toFixed(2) + "%");
+  });
+}
+const relight = () => { if (!queued) { queued = true; requestAnimationFrame(shine); } };
+addEventListener("scroll", relight, { passive: true }); addEventListener("resize", relight);
+addEventListener("pointermove", e => { if (e.pointerType === "mouse" && !panel.open) { mouse = e.clientX / innerWidth; relight(); } });
+relight();
 
 /* ---------- Opening and closing ---------- */
 const still = matchMedia("(prefers-reduced-motion: reduce)");
@@ -154,7 +160,7 @@ const setHash = h => { try { history.replaceState(null, "", h || location.pathna
    p = 0 lying in the grid, p = 1 held in front of you. */
 const mover = $("#mover"), sheet = $("#sheet"), veil = $("#veil");
 const clamp = x => Math.min(1, Math.max(0, x));
-const spring = t => 1 - Math.exp(-7.2 * t) * (Math.cos(6 * t) + 1.2 * Math.sin(6 * t));   // comes up quickly, settles softly
+const spring = t => (1 - Math.exp(-7 * t) * (1 + 7 * t)) / (1 - Math.exp(-7) * 8);          // rigid and weighty: no bounce
 const settle = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;                       // lowered back into place
 let ghost = null, running = [], pathP = null, start = 0;
 
@@ -168,14 +174,14 @@ function carry(up) {
   const ax = a.x + a.width / 2, ay = a.y + a.height / 2, bx = b.x + b.width / 2, by = hold.y + hold.height / 2;
   mover.style.transformOrigin = `50% ${by - b.y}px`;
   if (!ghost) { ghost = from.querySelector(".cap").cloneNode(true); ghost.classList.add("ghost"); panel.insertBefore(ghost, mover); }
-  ghost.style.cssText = `left:${a.x}px;top:${a.y}px;right:auto;bottom:auto;width:${a.width}px;height:${a.height}px`;
-  const lean = Math.max(-1, Math.min(1, (bx - ax) / 300)) * 2.5 || 1.2;
+  Object.assign(ghost.style, { left: a.x + "px", top: a.y + "px", right: "auto", bottom: "auto", width: a.width + "px", height: a.height + "px" });
+  const lean = Math.max(-1, Math.min(1, (bx - ax) / 300)) * 1.4 || .7;
   const g = [], m = [], v = [], words = [], N = 36;
   pathP = up ? spring : null;
   for (let i = 0; i <= N; i++) {
     const t = i / N, p = i === N ? (up ? 1 : 0) : up ? spring(t) : first * (1 - settle(t)), q = clamp(p);
     const w = a.width + (b.width - a.width) * p, arc = Math.sin(Math.PI * q);
-    const x = ax + (bx - ax) * p, y = ay + (by - ay) * p - 22 * arc, turn = `rotate(${(lean * arc).toFixed(3)}deg)`;
+    const x = ax + (bx - ax) * p, y = ay + (by - ay) * p - 14 * arc, turn = `rotate(${(lean * arc).toFixed(3)}deg)`;
     g.push({ transform: `translate(${x - ax}px, ${y - ay}px) ${turn} scale(${w / a.width})`, opacity: 1 - clamp((q - .45) / .35) });
     m.push({ transform: `translate(${x - bx}px, ${y - by}px) ${turn} scale(${w / b.width})`, opacity: clamp((q - .12) / .4) });
     v.push({ opacity: q });
@@ -206,18 +212,18 @@ function openTile(t, tile) {
   from = tile;
   panel.showModal(); $("#panel-scroll").scrollTop = 0;
   sheet.style.transform = "";
-  sound.open(); setHash("#" + t.id);
+  sound.open(TILES.indexOf(t)); setHash("#" + t.id);
   carry(true).then(() => { if (!closing) { running.forEach(a => a.cancel()); running = []; pathP = null; ghost?.remove(); ghost = null; } }, () => {});
   tile.classList.add("held");
 }
 async function closeTile() {
   if (!panel.open || closing) return;
-  closing = true; sound.close(); sheet.style.transform = "";
+  closing = true; sheet.style.transform = "";
   try { await carry(false); } catch {}
   from.classList.remove("held");
   panel.close(); $("#panel-art").replaceChildren();  // also stops a playing video
   running.forEach(a => a.cancel()); running = []; pathP = null; ghost?.remove(); ghost = null;
-  const landed = from; sound.land(); landed.classList.add("down"); setTimeout(() => landed.classList.remove("down"), 90);
+  const landed = from; sound.land([...grid.children].indexOf(landed)); landed.classList.add("down"); setTimeout(() => landed.classList.remove("down"), 90);
   setHash(""); closing = false;
 }
 $("#close").addEventListener("click", closeTile);
@@ -226,7 +232,8 @@ panel.addEventListener("click", e => { if (e.target === panel || e.target === ve
 /* The held tile tips a little toward the mouse. */
 panel.addEventListener("pointermove", e => {
   if (e.pointerType !== "mouse" || still.matches || closing || $("#panel-art iframe")) return;
-  sheet.style.transform = `rotateX(${(.5 - e.clientY / innerHeight) * 5}deg) rotateY(${(e.clientX / innerWidth - .5) * 5}deg)`;
+  sheet.style.transform = `rotateX(${(.5 - e.clientY / innerHeight) * 3}deg) rotateY(${(e.clientX / innerWidth - .5) * 3}deg)`;
+  sheet.style.setProperty("--light", (e.clientX / innerWidth - .5) * 16 + "%");
 });
 /* The page behind stays put while a tile is up. */
 for (const type of ["wheel", "touchmove"]) panel.addEventListener(type, e => {
@@ -240,6 +247,7 @@ $("#filters").addEventListener("click", e => {
   if (!b) return;
   document.querySelectorAll("#filters button").forEach(x => x.setAttribute("aria-pressed", x === b));
   document.querySelectorAll(".tile").forEach(t => t.hidden = b.dataset.type !== "all" && t.dataset.type !== b.dataset.type);
+  relight();
 });
 const soundKey = $("#sound");
 function showSound() { soundKey.textContent = sound.on ? "Sound on" : "Sound off"; soundKey.setAttribute("aria-pressed", sound.on); }
